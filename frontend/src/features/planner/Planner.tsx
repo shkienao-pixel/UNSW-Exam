@@ -356,10 +356,12 @@ export default function Planner({ courseId }: { courseId: string }) {
           title={zh ? '课程复习计划尚未发布' : 'This plan is not available yet'}
           detail={
             zh
-              ? '课程管理员添加知识点和试卷后，这里会按考试日期排出每日任务。'
-              : 'Daily tasks appear once topics, papers and an exam date are published.'
+              ? '先用闪卡回想知识点，再重练错题。课程发布每日任务后，你也可以在这里查看。'
+              : 'Start with flashcards, then retry any mistakes. Daily tasks will appear here once published.'
           }
-        />
+        >
+          <ReviewLink courseId={courseId} />
+        </Blank>
       ) : (
         <div className="stack">
           {guest && (

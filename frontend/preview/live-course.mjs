@@ -234,12 +234,16 @@ try {
       await round.locator('.choices button').nth(c.correct).click()
       await expect(round).toContainText('已掌握')
       await button('完成', round).click()
+      milestone('back to plan')
+      if (c.cards) await expect(button(/再练其他/, round)).toBeVisible()
       await round.locator('a[href*="view=planner"]').click()
     } else {
       await page.goto('/courses/' + c.id + '?view=planner')
     }
     milestone('revision plan')
-    await expect(page.locator('.plan-shortcuts')).toBeVisible()
+    const shortcuts = page.locator('.plan-shortcuts')
+    await expect(shortcuts).toBeVisible()
+    if (c.cards) await expect(shortcuts).toContainText('重练 1 道错题')
     await page.setViewportSize({ width: 390, height: 844 })
     await fits()
     await page.setViewportSize({ width: 1330, height: 930 })

@@ -366,12 +366,14 @@ export function Retry({
                   ? '再练其他 ' + other.length + ' 道错题'
                   : 'Review ' + other.length + (other.length === 1 ? ' more mistake' : ' more mistakes')}
               </Button>
-            ) : (
-              courseId && (
-                <Link href={courseUrl(courseId, 'planner')} className="btn primary">
-                  {zh ? '回到复习计划' : 'Study plan'}
-                </Link>
-              )
+            ) : null}
+            {courseId && (
+              <Link
+                href={courseUrl(courseId, 'planner')}
+                className={count < queue.length || other.length ? 'btn tinted' : 'btn primary'}
+              >
+                {zh ? '回到复习计划' : 'Study plan'}
+              </Link>
             )}
             {back}
           </div>
