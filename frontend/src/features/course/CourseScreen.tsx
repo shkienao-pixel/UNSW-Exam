@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useParams, useSearchParams } from 'next/navigation'
-import { ChevronLeft, Lock } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { useLang } from '@/lib/i18n'
 import { useDock } from '@/features/windows/Dock'
 import { keepView } from '@/features/workspace/recent'
@@ -21,6 +21,10 @@ const Mistakes = dynamic(() => import('@/features/mistakes/Mistakes'), { loading
 const Planner = dynamic(() => import('@/features/planner/Planner'), { loading })
 const Summary = dynamic(() => import('@/features/knowledge/Knowledge'), { loading })
 const Classroom = dynamic(() => import('@/features/classroom/Classroom'), { loading })
+const SampleLibrary = dynamic(() => import('@/features/sample/SampleLibrary').then((m) => m.SampleLibrary), {
+  loading,
+})
+const SamplePlan = dynamic(() => import('@/features/sample/SamplePlan'), { loading })
 const Resources = dynamic(() => import('@/features/resources/Library'), { loading })
 
 export default function CourseScreen() {
@@ -74,6 +78,7 @@ export default function CourseScreen() {
               label: zh ? '返回课程资料' : 'Back to course files',
             }
           : null
+  const sample = guest ? course : null
   function content() {
     switch (view) {
       case 'flashcards':
@@ -81,7 +86,7 @@ export default function CourseScreen() {
       case 'quiz':
         return <Exams courseId={id} />
       case 'planner':
-        return <Planner courseId={id} />
+        return sample ? <SamplePlan course={sample} /> : <Planner courseId={id} />
       case 'course-summary':
         return <Summary courseId={id} />
       case 'notes-and-mistakes':
@@ -89,15 +94,7 @@ export default function CourseScreen() {
       case 'classroom':
         return <Classroom courseId={id} />
       case 'resources':
-        return guest ? (
-          <Blank icon={Lock} title={zh ? '注册后可进入课程资料库' : 'Sign up to manage course files'}>
-            <Link className="btn primary" href="/register">
-              {zh ? '注册账号' : 'Sign up'}
-            </Link>
-          </Blank>
-        ) : (
-          <Resources courseId={id} />
-        )
+        return sample ? <SampleLibrary course={sample} /> : <Resources courseId={id} />
     }
   }
   return (

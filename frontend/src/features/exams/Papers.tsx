@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { courseUrl } from '@/lib/navigation'
@@ -28,13 +29,14 @@ export function Papers({
   onOpen: (paper: { questions: ExamQuestion[]; draftKey: string }) => void
 }) {
   const { lang } = useLang()
-  const { user } = useAuth()
+  const { user, role } = useAuth()
+  const guest = role === 'guest'
   const keyFor = (id: Paper['id']) => draftKey(user?.id ?? '', courseId, id)
   const zh = lang === 'zh'
   const [pending, setPending] = useState<Paper | 'new' | null>(null)
   const [loading, setLoading] = useState<string | number>()
   const [error, setError] = useState('')
-  const list = useResource<Paper[]>(courseId + ':' + mock, async () => {
+  const list = useResource<Paper[]>(guest && mock ? null : courseId + ':' + mock, async () => {
     if (mock) {
       const data = await exam.listMockSessions(courseId)
       return data.map((item, i) => ({
@@ -114,6 +116,21 @@ export function Papers({
     list.mutate((items) => items.map((item) => (item.id === pending.id ? { ...item, locked: false } : item)))
   }
   const generating = !!job.job
+  if (guest && mock)
+    return (
+      <Blank
+        icon={BookOpen}
+        title={zh ? '注册后可生成模拟试卷' : 'Sign up to generate mock exams'}
+        detail={zh ? '先用示例讲义试做 3 道双语题。' : 'Try three bilingual questions from the sample lab.'}
+      >
+        <Link className="btn primary" href={courseUrl(courseId, 'quiz') + '&mode=practice'} prefetch={false}>
+          {zh ? '试做随堂练习' : 'Try the sample quiz'}
+        </Link>
+        <Link className="btn tinted" href="/register" prefetch={false}>
+          {zh ? '注册账号' : 'Sign up'}
+        </Link>
+      </Blank>
+    )
   return (
     <div className="stack">
       <div className="spread">
@@ -133,7 +150,15 @@ export function Papers({
               : (zh ? '生成模拟卷' : 'Generate paper') + ' · ' + price('gen_exam_mock', lang)}
           </Button>
         ) : (
-          <p className="fine">{zh ? '每份试卷只需解锁一次。' : 'Unlock each paper once.'}</p>
+          <p className="fine">
+            {guest
+              ? zh
+                ? '注册选课后，可用积分解锁真题。'
+                : 'Sign up and enroll to unlock past papers with credits.'
+              : zh
+                ? '每份试卷只需解锁一次。'
+                : 'Unlock each paper once.'}
+          </p>
         )}
       </div>
       {mock && job.job?.status === 'pending' && !job.error && (
@@ -176,29 +201,36 @@ export function Papers({
                   {new Date(item.date).toLocaleDateString(zh ? 'zh-CN' : 'en-AU', { dateStyle: 'medium' })}
                 </p>
               </div>
-              <Button
-                className={item.locked ? '' : 'tinted'}
-                busy={loading === item.id}
-                disabled={loading !== undefined || (generating && mock)}
-                onClick={() => (item.locked ? setPending(item) : open(item.id))}
-              >
-                {item.locked ? (
-                  <>
-                    <Lock size={15} />
-                    {zh ? '解锁' : 'Unlock'} · {price('exam_past_unlock', lang)}
-                  </>
-                ) : hasDraft(keyFor(item.id)) ? (
-                  zh ? (
-                    '继续作答'
+              {guest && item.locked ? (
+                <Link className="btn tinted" href="/register" prefetch={false}>
+                  <Lock size={15} />
+                  {zh ? '注册账号' : 'Sign up'}
+                </Link>
+              ) : (
+                <Button
+                  className={item.locked ? '' : 'tinted'}
+                  busy={loading === item.id}
+                  disabled={loading !== undefined || (generating && mock)}
+                  onClick={() => (item.locked ? setPending(item) : open(item.id))}
+                >
+                  {item.locked ? (
+                    <>
+                      <Lock size={15} />
+                      {zh ? '解锁' : 'Unlock'} · {price('exam_past_unlock', lang)}
+                    </>
+                  ) : hasDraft(keyFor(item.id)) ? (
+                    zh ? (
+                      '继续作答'
+                    ) : (
+                      'Resume'
+                    )
+                  ) : zh ? (
+                    '开始作答'
                   ) : (
-                    'Resume'
-                  )
-                ) : zh ? (
-                  '开始作答'
-                ) : (
-                  'Start'
-                )}
-              </Button>
+                    'Start'
+                  )}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

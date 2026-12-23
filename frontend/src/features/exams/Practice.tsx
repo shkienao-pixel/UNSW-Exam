@@ -5,23 +5,28 @@ import { Generated } from '@/features/outputs/Generated'
 import { useLang } from '@/lib/i18n'
 import type { Output } from '@/lib/types'
 import { useRecordMistakes } from '@/features/mistakes/useRecordMistakes'
+import { useWorkspace } from '@/features/workspace/Workspace'
 import { useAuth } from '@/lib/auth-context'
 import { courseUrl } from '@/lib/navigation'
 import Link from 'next/link'
 import { parsePractice, readRound, storeRound, freshRound, type PracticeRound } from './practiceSet'
 import { Blank, Button, Notice } from '@/design/ui'
 import { sourceLink, citationPage } from '@/features/resources/files'
-import { AnswerPair, ChoiceAnswer } from '@/features/bilingual/AnswerPair'
+import { labQuestions } from '@/features/sample/questions'
+import { SampleReader } from '@/features/sample/SampleReader'
+import { AnswerPair, ChoiceAnswer, StudyText } from '@/features/bilingual/AnswerPair'
 import { TranslatablePanel } from './Translation'
 
-function SetView({ output, courseId }: { output: Output; courseId: string }) {
+function SetView({ output, courseId }: { output?: Output; courseId: string }) {
   const zh = useLang().lang === 'zh'
   const { user, role } = useAuth()
   const key =
-    user && role !== 'guest'
+    output && user && role !== 'guest'
       ? 'exam:practice:v1:' + JSON.stringify([user.id, courseId, output.id, output.created_at])
       : null
-  const [{ questions, sources }] = useState(() => parsePractice(output.content))
+  const [{ questions, sources }] = useState(() =>
+    output ? parsePractice(output.content) : { questions: labQuestions, sources: [] },
+  )
   const [{ indices, answers }, set] = useState(() => readRound(key, questions))
   const summary = useRef<HTMLDivElement>(null)
   const [cards] = useState(() => questions.map((q) => ({ ...q, type: 'mcq' as const })))
@@ -105,8 +110,17 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
             id={'practice-question-' + i}
             tabIndex={-1}
           >
-            <h3>
-              {k + 1}. {q.question}
+            <h3 className={output ? undefined : 'sample-question'}>
+              {output ? (
+                <>
+                  {k + 1}. {q.question}
+                </>
+              ) : (
+                <>
+                  <span>{k + 1}.</span>
+                  <StudyText text={q.question} />
+                </>
+              )}
             </h3>
             <div className="choices">
               {q.options.map((option, j) => {
@@ -126,7 +140,7 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
                     }}
                   >
                     <b>{label}</b>
-                    <span>{option}</span>
+                    {output ? <span>{option}</span> : <StudyText text={option} />}
                     {answer &&
                       (label === q.answer ? (
                         <Check size={17} aria-hidden />
@@ -151,6 +165,7 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
                   {q.explanation && <AnswerPair courseId={courseId} text={q.explanation} />}
                 </Notice>
                 <div className="cluster">
+                  {!output && <SampleReader courseId={courseId} page={q.source_page} />}
                   {(source ? [source] : sources.slice(0, 3)).map(
                     (s) =>
                       sourceLink(courseId, s, page) && (
@@ -171,7 +186,7 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
               </>
             )}
             {error?.index === i && syncError}
-            <TranslatablePanel texts={[q.question, ...q.options]} courseId={courseId} />
+            {output && <TranslatablePanel texts={[q.question, ...q.options]} courseId={courseId} />}
           </article>
         )
       })}
@@ -200,7 +215,16 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
                 {zh ? '只练错题' : 'Retry missed'}
               </Button>
             )}
-            {saving ? (
+            {!output ? (
+              <Link
+                className={missed.length ? 'btn tinted' : 'btn primary'}
+                href={courseUrl(courseId, 'planner')}
+                prefetch={false}
+              >
+                {zh ? '查看复习清单' : 'Review checklist'}
+                <ArrowRight size={16} />
+              </Link>
+            ) : saving ? (
               <span className="fine" role="status">
                 {zh ? '正在同步…' : 'Saving…'}
               </span>
@@ -224,6 +248,8 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
 }
 
 export default function Practice({ courseId }: { courseId: string }) {
+  const { guest } = useWorkspace()
+  if (guest) return <SetView courseId={courseId} />
   return (
     <Generated kind="quiz" courseId={courseId}>
       {(output) => <SetView courseId={courseId} output={output} />}

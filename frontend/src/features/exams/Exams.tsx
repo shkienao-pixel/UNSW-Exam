@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
+import { useWorkspace } from '@/features/workspace/Workspace'
 import { useLang } from '@/lib/i18n'
 import type { ExamQuestion } from '@/lib/types'
 import { courseUrl } from '@/lib/navigation'
@@ -17,12 +18,23 @@ export default function Exams({ courseId }: { courseId: string }) {
   const [opened, setOpened] = useState<{ questions: ExamQuestion[]; draftKey: string } | null>(null)
   const mode = useSearchParams().get('mode')
   const router = useRouter()
-  const selected = mode === 'practice' || mode === 'mock' ? mode : 'past'
+  const { guest } = useWorkspace()
+  const selected =
+    mode === 'practice' || mode === 'mock' || mode === 'past' ? mode : guest ? 'practice' : 'past'
   if (opened)
     return <Attempt key={opened.draftKey} courseId={courseId} {...opened} onClose={() => setOpened(null)} />
   return (
     <>
-      <PageHead title={zh ? '真题与模拟考' : 'Exams'}>
+      <PageHead
+        title={zh ? '真题与模拟考' : 'Exams'}
+        detail={
+          guest && selected === 'practice'
+            ? zh
+              ? 'Sobel 示例练习 · 作答后可回看讲义原页。'
+              : 'Sobel sample quiz · Review the source page after answering.'
+            : undefined
+        }
+      >
         <Segments
           label={zh ? '练习方式' : 'Practice mode'}
           value={selected}
@@ -32,7 +44,7 @@ export default function Exams({ courseId }: { courseId: string }) {
             ['practice', zh ? '随堂练习' : 'Practice'],
           ]}
           onChange={(key) =>
-            router.replace(courseUrl(courseId, 'quiz') + (key === 'past' ? '' : '&mode=' + key), {
+            router.replace(courseUrl(courseId, 'quiz') + (key === 'past' && !guest ? '' : '&mode=' + key), {
               scroll: false,
             })
           }

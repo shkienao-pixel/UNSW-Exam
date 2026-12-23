@@ -8,9 +8,9 @@ import { Button, Notice, Tool } from '@/design/ui'
 import { keepDeck, lastDeck } from '@/features/workspace/recent'
 import { useAuth } from '@/lib/auth-context'
 import { useLang } from '@/lib/i18n'
-import { AnswerPair, ChoiceAnswer } from '@/features/bilingual/AnswerPair'
+import { AnswerPair, ChoiceAnswer, StudyText } from '@/features/bilingual/AnswerPair'
 import { TranslatablePanel } from '@/features/exams/Translation'
-import { TermCard, StudyText } from './TermCard'
+import { TermCard } from './TermCard'
 import { start, studyReducer, totals, type Card } from './deck'
 
 export function Player({
@@ -189,14 +189,12 @@ export function Player({
                 : 'Review ' + pending.length + (pending.length === 1 ? ' card' : ' cards')}
             </Button>
           ) : (
-            !sample && (
-              <Link className="btn primary" href={courseUrl(courseId, 'quiz') + '&mode=practice'}>
-                {zh ? '做随堂练习' : 'Try a practice quiz'}
-                <ArrowRight size={16} />
-              </Link>
-            )
+            <Link className="btn primary" href={courseUrl(courseId, 'quiz') + '&mode=practice'}>
+              {zh ? '做随堂练习' : 'Try a practice quiz'}
+              <ArrowRight size={16} />
+            </Link>
           )}
-          <Button onClick={() => restart()} className={sample && !pending.length ? 'primary' : 'tinted'}>
+          <Button onClick={() => restart()} className="tinted">
             <RotateCcw size={16} />
             {subset || pending.length
               ? zh

@@ -5,20 +5,8 @@ import { useDock } from '@/features/windows/Dock'
 import { useWorkspace } from '@/features/workspace/Workspace'
 import { EnglishCount } from '@/features/bilingual/EnglishCount'
 import { useLang } from '@/lib/i18n'
-import { AnswerPair } from '@/features/bilingual/AnswerPair'
-import { splitAnswer } from '@/features/bilingual/parts'
+import { AnswerPair, StudyText } from '@/features/bilingual/AnswerPair'
 import type { VocabCard } from './deck'
-
-export function StudyText({ text }: { text: string }) {
-  const { en, zh } = splitAnswer(text)
-  if (!en || !zh) return <>{text}</>
-  return (
-    <span className="study-text">
-      <span lang="en">{en}</span>
-      <span lang="zh">{zh}</span>
-    </span>
-  )
-}
 
 export function TermCard({
   card,

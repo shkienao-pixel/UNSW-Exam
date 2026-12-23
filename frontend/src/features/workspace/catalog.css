@@ -407,3 +407,12 @@
     min-width: 0;
   }
 }
+
+@media (max-width: 365px) {
+  .catalog[data-sample] .subject.wide .course-art img {
+    width: 41%;
+  }
+  .catalog[data-sample] .wide .tile-go {
+    padding-inline: 12px;
+  }
+}

@@ -17,7 +17,7 @@ type Failure = { passed: boolean; reason?: string }
 // Each player owns its queue. A failed write can only be retried from the same, authenticated set.
 export function useRecordMistakes(
   courseId: string,
-  output: Output,
+  output: Output | undefined,
   kind: 'flashcards' | 'quiz',
   cards: Card[],
 ) {
@@ -25,7 +25,7 @@ export function useRecordMistakes(
   const { user } = useAuth()
   const zh = useLang().lang === 'zh'
   const key =
-    !guest && user
+    !guest && user && output
       ? 'exam:pending-mark:v1:' + JSON.stringify([user.id, courseId, kind, output.id, output.created_at])
       : null
   const [errors, setErrors] = useState<Record<number, Failure>>(() =>
@@ -39,14 +39,14 @@ export function useRecordMistakes(
   const lookup = useRef<Promise<void> | null>(null)
   // Misses upsert immediately. A correct response needs a lookup only when the
   // previous status is unknown. Preserve any saves completed during that lookup.
-  function loadRecords() {
+  function loadRecords(outputId: number) {
     if (!lookup.current)
       lookup.current = flashcardMistakes
         .list(courseId, 'all')
         .then((rows) => {
           for (const row of rows) {
             if (
-              row.output_id === output.id &&
+              row.output_id === outputId &&
               row.course_id === courseId &&
               !saved.current.has(row.card_index)
             )
@@ -66,7 +66,7 @@ export function useRecordMistakes(
   function mark(index: number, passed: boolean) {
     const card = cards[index]
     const session = key && sessionKey()
-    if (!session || !card) return
+    if (!session || !card || !output) return
     const intent = { index, passed, revision: crypto.randomUUID() }
     saveIntent(key, cards.length, intent)
     setErrors((prev) => {
@@ -81,7 +81,7 @@ export function useRecordMistakes(
       .then(async () => {
         if (sessionKey() !== session) return
         if (passed) {
-          if (!saved.current.has(index)) await loadRecords()
+          if (!saved.current.has(index)) await loadRecords(output.id)
           if (sessionKey() !== session) return
           const row = saved.current.get(index)
           if (row && row.mistake_status !== 'mastered') {

@@ -1,58 +1,45 @@
 import type { Card } from './deck'
 import { pairText } from '@/features/bilingual/parts'
 
-// Read-only examples for the empty COMP9517 guest library. Never assigned a server output ID.
+// Public Week 2 lab only. These cards have no server-side output or mark IDs.
 export function sampleDeck(): Card[] {
-  const zh: Card[] = [
+  return [
     {
       type: 'vocab',
-      front: '卷积核为什么能检测边缘？',
-      back: '边缘两边的像素亮度往往差异明显。用方向相反的权重计算两侧的亮度差，就能突出变化剧烈的区域。',
+      front: pairText('What does the Sobel operator estimate?', 'Sobel 算子估计的是什么？'),
+      back: pairText(
+        'Sobel estimates the first derivatives of image intensity in the x and y directions. The gradient magnitude indicates edge strength.',
+        'Sobel 算子近似计算图像亮度沿 x 和 y 方向的一阶偏导数。梯度幅值反映边缘强度。',
+      ),
     },
     {
       type: 'mcq',
-      question: '一张照片有很多孤立的亮点和暗点，哪种滤波通常更适合去除这种椒盐噪声？',
-      options: ['均值滤波', '中值滤波', '锐化滤波', '高通滤波'],
+      question: pairText(
+        'At a vertical edge, the left side is darker than the right. Where does the intensity gradient point?',
+        '一条竖直边缘左暗右亮，亮度梯度指向哪里？',
+      ),
+      options: [
+        pairText('Up', '向上'),
+        pairText('Right', '向右'),
+        pairText('Down', '向下'),
+        pairText('Left', '向左'),
+      ],
       answer: 'B',
-      explanation: '中值滤波用邻域的中位数替换中心像素，少量极端亮度值对它影响较小。',
+      explanation: pairText(
+        'The gradient points across the edge towards higher intensity. Here the brighter side is on the right.',
+        '梯度垂直于边缘，指向亮度升高的方向。右边更亮，所以梯度向右。',
+      ),
     },
     {
       type: 'vocab',
-      front: '什么是图像分割？',
-      back: '把图像划分成有意义的区域。例如在道路照片中，给行人、车辆和道路的像素分别标上类别。',
+      front: pairText(
+        'Why is the gradient perpendicular to an edge of constant intensity?',
+        '为什么梯度垂直于等亮度边缘？',
+      ),
+      back: pairText(
+        'Intensity does not change along a level curve, so the directional derivative along its tangent is zero. A nonzero gradient is therefore perpendicular to that tangent.',
+        '沿等亮度曲线移动时亮度不变，因此切向方向导数为零。非零梯度与该切线垂直。',
+      ),
     },
   ]
-  const en: Card[] = [
-    {
-      type: 'vocab',
-      front: 'How does a kernel detect edges?',
-      back: 'Opposite weights on either side of the kernel measure the difference in intensity across a boundary.',
-    },
-    {
-      type: 'mcq',
-      question: 'Which filter is usually best for isolated salt-and-pepper noise?',
-      options: ['Mean', 'Median', 'Sharpening', 'High-pass'],
-      answer: 'B',
-      explanation: 'A few extreme pixel values have little effect on the median of a neighborhood.',
-    },
-    {
-      type: 'vocab',
-      front: 'What is image segmentation?',
-      back: 'Dividing an image into meaningful regions, such as labeling pixels as pedestrians, cars and road.',
-    },
-  ]
-
-  return en.map((row, i): Card => {
-    const other = zh[i]
-    if (row.type === 'vocab' && other.type === 'vocab')
-      return { ...row, front: pairText(row.front, other.front), back: pairText(row.back, other.back) }
-    if (row.type === 'mcq' && other.type === 'mcq')
-      return {
-        ...row,
-        question: pairText(row.question, other.question),
-        options: row.options.map((v, j) => pairText(v, other.options[j])),
-        explanation: pairText(row.explanation!, other.explanation!),
-      }
-    throw new Error('Mismatched local examples')
-  })
 }

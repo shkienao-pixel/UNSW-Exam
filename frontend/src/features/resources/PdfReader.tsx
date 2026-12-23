@@ -12,20 +12,30 @@ import { openPdf, positionKey, readInside, rememberPage, savedPage, type OpenPdf
 import { PdfPage } from './PdfPage'
 import './pdf.css'
 
-type Props = { url: string; material: Artifact }
+type Props = {
+  url: string
+  material: Pick<Artifact, 'id' | 'course_id' | 'file_name'>
+  initialPage?: number
+}
 
 function PageView({
   pdf,
   position,
+  initialPage,
   onError,
 }: {
   pdf: OpenPdf
   position: string | null
+  initialPage?: number
   onError: () => void
 }) {
   const zh = useLang().lang === 'zh'
   const count = pdf.document.numPages
-  const [page, go] = useState(() => savedPage(position, count))
+  const [page, go] = useState(() =>
+    initialPage && Number.isSafeInteger(initialPage) && initialPage > 0 && initialPage <= count
+      ? initialPage
+      : savedPage(position, count),
+  )
   const [zoom, setZoom] = useState(100)
   const save = useCallback(() => rememberPage(position, page), [position, page])
   const jump = (n: number) => {
@@ -110,7 +120,7 @@ function PageView({
 
 type State = 'original' | 'loading' | 'unavailable' | 'web' | OpenPdf
 
-function Reader({ url, material, position }: Props & { position: string | null }) {
+function Reader({ url, material, position, initialPage }: Props & { position: string | null }) {
   const { course_id: course, id, file_name: title } = material
   const [currentUrl, replaceUrl] = useState(url)
   const [percent, progress] = useState(0)
@@ -219,14 +229,22 @@ function Reader({ url, material, position }: Props & { position: string | null }
           </div>
         </div>
       ) : (
-        <PageView pdf={state} position={position} onError={failed} />
+        <PageView pdf={state} initialPage={initialPage} position={position} onError={failed} />
       )}
     </div>
   )
 }
 
-export function PdfReader({ url, material }: Props) {
+export function PdfReader({ url, material, initialPage }: Props) {
   const { user } = useAuth()
   const position = positionKey(user?.id, material)
-  return <Reader key={position + ':' + url} material={material} url={url} position={position} />
+  return (
+    <Reader
+      key={position + ':' + url + ':' + initialPage}
+      initialPage={initialPage}
+      material={material}
+      url={url}
+      position={position}
+    />
+  )
 }

@@ -296,7 +296,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { lang, t } = useLang()
   const zh = lang === 'zh'
   const { id } = useParams<{ id?: string }>()
-  const { visible, mine, loading, error } = useWorkspace()
+  const { guest, visible, mine, loading, error } = useWorkspace()
   const current = visible.find((c) => c.id === id)
   const [compact, setCompact] = useState<boolean>()
   const [feedback, setFeedback] = useState(false)
@@ -381,7 +381,7 @@ export function Shell({ children }: { children: ReactNode }) {
             ) : null}
             <span>{label}</span>
           </div>
-          <ExamCountdown examDate={current?.exam_date} />
+          {!guest && <ExamCountdown examDate={current?.exam_date} />}
           <StudyTools
             courseId={mine.find((c) => c.id === id)?.id}
             resolving={path.startsWith('/courses/') && (loading || !!error)}

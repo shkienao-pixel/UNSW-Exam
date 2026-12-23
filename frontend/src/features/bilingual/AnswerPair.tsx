@@ -4,7 +4,19 @@ import { StudyMarkdown } from '@/design/StudyMarkdown'
 import { LoaderCircle, RotateCw } from 'lucide-react'
 import { useLang } from '@/lib/i18n'
 import { useAnswer } from './useAnswer'
+import { splitAnswer } from './parts'
 import './bilingual.css'
+
+export function StudyText({ text }: { text: string }) {
+  const { en, zh } = splitAnswer(text)
+  if (!en || !zh) return <>{text}</>
+  return (
+    <span className="study-text">
+      <span lang="en">{en}</span>
+      <span lang="zh">{zh}</span>
+    </span>
+  )
+}
 
 type ContentProps = {
   answer: ReturnType<typeof useAnswer>

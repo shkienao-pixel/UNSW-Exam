@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, CircleCheck, LibraryBig, Lock, RefreshCw, Search, X } from 'lucide-react'
+import { ArrowUpRight, CircleCheck, LibraryBig, RefreshCw, Search, X } from 'lucide-react'
 import { useWorkspace } from '@/features/workspace/Workspace'
 import { CourseTitle } from '@/components/CourseTitle'
 import { Blank, Button, Loading, Notice, PageHead, Tool } from '@/design/ui'
@@ -19,6 +19,7 @@ import { FileRow } from './Library'
 import { categories, categoryName } from './files'
 import { teachingWeek } from '@/lib/studyWeek'
 import { readSearch, saveSearch, searchCollection } from './search'
+import { SampleLibrary } from '@/features/sample/SampleLibrary'
 import './hub.css'
 
 type Shelf = { course: Course; files: Artifact[]; unavailable: boolean }
@@ -49,28 +50,13 @@ export function LibraryHub() {
       : JSON.stringify([user.id, ...mine.map((c) => c.id)])
   const collection = useResource(key, () => shelves(mine))
   if (loading) return <Loading />
-  if (guest)
-    return (
-      <Blank
-        icon={Lock}
-        title={zh ? '登录后查看课程资料库' : 'Sign in to access the library'}
-        detail={
-          zh
-            ? '注册并选课后，可以查找讲义、实验材料和往年真题。'
-            : 'Enroll to see lectures, labs and past papers.'
-        }
-      >
-        <Link href="/register" className="btn primary">
-          {zh ? '注册账号' : 'Sign up'}
-        </Link>
-      </Blank>
-    )
   if (error || collection.error)
     return (
       <Blank title={zh ? '无法加载资料库' : 'Library unavailable'} detail={error || collection.error}>
         <Button onClick={error ? retry : collection.refresh}>{zh ? '重试' : 'Retry'}</Button>
       </Blank>
     )
+  if (guest && mine[0]) return <SampleLibrary course={mine[0]} />
   if (!mine.length)
     return (
       <Blank

@@ -165,3 +165,13 @@
 .notice .parallel-choice ~ .parallel-answer .parallel-body {
   font-size: 15px;
 }
+.study-text {
+  display: grid;
+  gap: 0.35em;
+}
+.study-text [lang='zh'] {
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 450;
+  letter-spacing: normal;
+}

@@ -400,3 +400,14 @@
     overflow-wrap: anywhere;
   }
 }
+
+.practice-set .sample-question {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.48em;
+  line-height: 1.35;
+}
+.practice-set .sample-question > span:first-child {
+  font-variant-numeric: tabular-nums;
+  color: var(--blue);
+}

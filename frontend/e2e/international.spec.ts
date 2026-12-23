@@ -1,4 +1,4 @@
-import { test, expect, fixtures } from './fixture'
+import { test, expect, fixtures, capture } from './fixture'
 import { pick } from './pick'
 
 test('course codes and both names lead to the same course and cross-course library', async ({ page }) => {
@@ -69,11 +69,101 @@ test('course codes and both names lead to the same course and cross-course libra
   await expect(page).toHaveURL(/courses\/ml\?view=resources/)
 })
 
-test('guest sees the library sign-up wall without requesting files', async ({ page }) => {
+test('a guest reads the public handout, recalls in English, reviews a cited page and retries without a purchase', async ({
+  page,
+}) => {
   const calls = await fixtures(page, { guest: true })
+  await page.route('**/sobel-lab.pdf', (route) => route.continue())
   await page.goto('/library')
-  await expect(page.getByText('登录后查看课程资料库')).toBeVisible()
-  expect(calls.filter((c) => c.path.includes('/artifacts'))).toHaveLength(0)
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const link = (name: string) => page.getByRole('link', { name, exact: true })
+  await expect(page.getByText('The Sobel operator', { exact: true })).toBeVisible()
+  await capture(page, 'guest-library')
+  await btn('阅读示例讲义').click()
+  const pdf = page.locator('.pdf-text')
+  await expect(pdf).toContainText('The Sobel operator')
+  await btn('下一页讲义').click()
+  await expect(pdf).toContainText('垂直于局部边缘')
+  await capture(page, 'guest-pdf')
+  await link('开始练闪卡').click()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(page.getByText('What does the Sobel operator estimate?', { exact: true })).toBeVisible()
+  await btn('英文试答').click()
+  await page.getByLabel('英文试答').fill('It estimates first derivatives of intensity.')
+  await btn('查看答案').click()
+  await expect(page.locator('.term-back .parallel-zh')).toContainText('一阶偏导数')
+  await btn('记住了').click()
+  await page.getByText('向右', { exact: true }).click()
+  await btn('下一张').click()
+  await btn('查看答案').click()
+  await btn('记住了').click()
+  await link('做随堂练习').click()
+  await expect(page.locator('article.question-body')).toHaveCount(3)
+  const row = (n: number) => page.locator('article.question-body').nth(n)
+  const choose = (n: number, i: number) => row(n).locator('.choices button').nth(i).click()
+  await choose(0, 0)
+  await expect(row(0).locator('.parallel-zh').last()).toContainText('水平方向')
+  await expect(row(0).locator('.parallel-en').last()).toContainText('horizontal')
+  await row(0).getByText('回看讲义第 1 页').click()
+  await expect(pdf).toContainText('The Sobel operator')
+  await btn('返回练习').click()
+  await choose(1, 2)
+  await btn('回看讲义第 2 页').click()
+  await expect(pdf).toContainText('垂直于局部边缘')
+  await btn('返回练习').click()
+  await choose(2, 3)
+  await expect(row(2).locator('.parallel-zh')).toContainText('梯度幅值')
+  await btn('只练错题').click()
+  await expect(page.locator('article.question-body')).toHaveCount(1)
+  await choose(0, 1)
+  await expect(page.getByText('这一轮全对！')).toBeVisible()
+  await link('查看复习清单').click()
+  await expect(page.getByText('已完成 0 / 3')).toBeVisible()
+  for (const c of await page.getByRole('checkbox').all()) await c.check()
+  await expect(page.getByText('本次复习完成')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('本次复习完成')).toBeVisible()
+  await capture(page, 'guest-plan')
+  expect(
+    calls.filter(
+      (c) =>
+        c.method !== 'GET' ||
+        /\/(artifacts|planner|generate|outputs|mistakes|credits|enrollments)\b/.test(c.path),
+    ),
+  ).toEqual([])
+})
+
+test('guest demo keeps past dates out of the dashboard and gives a real exercise before account-only features', async ({
+  page,
+  isMobile,
+}) => {
+  const calls = await fixtures(page, {
+    guest: true,
+    override: (route, { path }) => {
+      if (path === '/courses')
+        return route.fulfill({
+          json: [{ id: 'vision', code: 'COMP9517', name: '计算机视觉', exam_date: '2025-01-01T00:00:00Z' }],
+        })
+    },
+  })
+  if (isMobile) await page.setViewportSize({ width: 320, height: 740 })
+  await page.addInitScript(() => localStorage.setItem('ui_lang', 'en'))
+  await page.goto('/dashboard')
+  await expect(page.getByText('Study flashcards', { exact: true })).toBeVisible()
+  await expect(page.getByText('Exam finished')).toHaveCount(0)
+  await capture(page, 'guest-catalog')
+  await page.goto('/courses/vision?view=resources')
+  await expect(page.getByRole('button', { name: 'Read sample PDF' })).toBeVisible()
+  await capture(page, 'guest-library-en')
+  await page.goto('/courses/vision?view=quiz')
+  await expect(page.locator('article.question-body')).toHaveCount(3)
+  await expect(page.getByText('Exam finished')).toHaveCount(0)
+  await capture(page, 'guest-practice-en')
+  await page.getByRole('button', { name: 'Mock exams', exact: true }).click()
+  await expect(page.getByText('Sign up to generate mock exams')).toBeVisible()
+  await page.getByRole('link', { name: 'Try the sample quiz' }).click()
+  await expect(page.locator('article.question-body')).toHaveCount(3)
+  expect(calls.filter((c) => c.method !== 'GET' || c.path.includes('/artifacts'))).toEqual([])
 })
 
 test('switching course keeps only the study tab and reaches the full library from the drawer', async ({

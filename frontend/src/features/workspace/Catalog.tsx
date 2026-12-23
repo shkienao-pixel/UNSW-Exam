@@ -19,6 +19,7 @@ import './catalog.css'
 
 function CourseTile({ course, wide }: { course: Course; wide: boolean }) {
   const { lang } = useLang()
+  const { guest } = useWorkspace()
   const { file, palette } = coverFor(course)
   const book = file === 'open-book'
   return (
@@ -35,9 +36,22 @@ function CourseTile({ course, wide }: { course: Course; wide: boolean }) {
         <h2>
           <CourseTitle course={course} />
         </h2>
-        <ExamCountdown examDate={course.exam_date} />
+        {guest ? (
+          <span className="fine">
+            {lang === 'zh' ? 'Sobel 算子 · 3 张双语闪卡' : 'Sobel · 3 bilingual cards'}
+          </span>
+        ) : (
+          <ExamCountdown examDate={course.exam_date} />
+        )}
         <span className="tile-go">
-          {lang === 'zh' ? '进入课程' : 'Open course'} <ArrowRight size={16} />
+          {guest
+            ? lang === 'zh'
+              ? '开始练闪卡'
+              : 'Study flashcards'
+            : lang === 'zh'
+              ? '进入课程'
+              : 'Open course'}{' '}
+          <ArrowRight size={16} />
         </span>
       </div>
     </Link>
@@ -65,14 +79,14 @@ export default function Catalog() {
       </div>
     )
   return (
-    <div className="page catalog">
+    <div className="page catalog" data-sample={guest || undefined}>
       <PageHead
         title={guest ? (zh ? '示例课程' : 'Sample course') : t('my_courses')}
         detail={
           guest
             ? zh
-              ? '先从一组闪卡开始，熟悉这门课的考点。'
-              : 'Start with a few flashcards to explore this course.'
+              ? '读两页双语讲义，试着用英文解释图像边缘。'
+              : 'Read a two-page lab and explain image edges in English.'
             : status &&
               [
                 status.current_year + ' ' + status.current_term,

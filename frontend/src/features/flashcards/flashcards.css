@@ -127,16 +127,6 @@
   z-index: 1;
   cursor: text;
 }
-.study-text {
-  display: grid;
-  gap: 0.35em;
-}
-.study-text [lang='zh'] {
-  color: var(--muted);
-  font-size: 0.8em;
-  font-weight: 450;
-  letter-spacing: normal;
-}
 .deck-overview .study-support {
   display: contents;
 }

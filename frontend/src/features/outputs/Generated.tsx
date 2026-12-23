@@ -44,7 +44,7 @@ export function Generated({
   const from = useSearchParams().get('from')
   const fromFile = from === 'resources' || from === 'library' || from === 'planner'
   const [incoming, setIncoming] = useState<number | null>(null)
-  const history = useResource(courseId + kind, () => outputs.list(courseId, kind))
+  const history = useResource(guest && sample ? null : courseId + kind, () => outputs.list(courseId, kind))
   const { refresh } = history
   const items = history.data || []
   const current = items.find((item) => item.id === selected) ?? items[0]
