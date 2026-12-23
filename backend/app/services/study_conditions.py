@@ -132,7 +132,8 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
         and not re.search(
             r"not (?:necessarily |always )?(?:mainly|only|concentrated|true)|"
             r"high[ -]?frequency noise|high[ -]?pass (?:filtered |shaped )?noise|"
-            r"(?:flat|constant|uniform|equal) (?:expected )?(?:power|spectrum)|depends on|noise model|"
+            r"(?:flat|constant|uniform|equal) (?:expected )?(?:power|spectrum)|"
+            r"depends on (?:the )?(?:type of )?noise|noise (?:model|spectrum) (?:matters|depends)|"
             r"signal[ -]to[ -]noise|relative to|compared (?:with|to)|not all noise",
             text,
         )

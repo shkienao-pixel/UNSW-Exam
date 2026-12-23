@@ -448,6 +448,16 @@ def test_qualified_statements_on_cards_survive_review(question, claim):
             True,
         ),
         (
+            "In a 2D discrete Fourier transform of an image, explain what low and high frequencies "
+            "represent spatially, why high-frequency coefficients are especially affected by pixel "
+            "noise, and whether each coefficient depends on only a local part of the image.",
+            "Low frequencies represent slowly varying intensity patterns, while high frequencies "
+            "represent rapid pixel-to-pixel intensity changes. Noise appears as rapid fluctuations, "
+            "so it contributes mainly at high frequencies. Each DFT coefficient F(u,v) depends on "
+            "all M×N pixels, not just a local neighbourhood.",
+            True,
+        ),
+        (
             "Is all image noise concentrated at high frequencies?",
             "No. White noise has flat expected power.",
             False,

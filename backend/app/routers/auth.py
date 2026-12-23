@@ -281,16 +281,14 @@ def logout(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> Response:
-    """Invalidate current session via Supabase /auth/v1/logout (scope=global).
-
-    Uses the user's own Bearer token so Supabase can revoke the exact session,
-    rather than calling sign_out() on the shared service-role client (which was a no-op).
-    """
+    """End one shared guest session. Keep account-wide sign-out for student accounts."""
+    shared = current_user.get("is_guest") is True
+    scope = "local" if shared else "global"
     if credentials:
         cfg = request.app.state.settings
         try:
             httpx.post(
-                f"{cfg.supabase_url}/auth/v1/logout?scope=global",
+                f"{cfg.supabase_url}/auth/v1/logout?scope={scope}",
                 headers={
                     "apikey": cfg.supabase_anon_key,
                     "Authorization": f"Bearer {credentials.credentials}",
@@ -299,7 +297,10 @@ def logout(
             )
         except Exception:
             pass  # best-effort — client-side token clear proceeds regardless
-    request.app.state.sessions.forget_user(current_user["id"])
+    if shared and credentials:
+        request.app.state.sessions.forget_token(credentials.credentials)
+    else:
+        request.app.state.sessions.forget_user(current_user["id"])
     return Response(status_code=204)
 
 

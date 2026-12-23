@@ -63,6 +63,10 @@ class SessionCache:
             while len(self._entries) > self._capacity:
                 self._entries.popitem(last=False)
 
+    def forget_token(self, token: str) -> None:
+        with self._lock:
+            self._entries.pop(hashlib.sha256(token.encode()).digest(), None)
+
     def forget_user(self, user_id: str) -> None:
         with self._lock:
             keys = [key for key, (user, _) in self._entries.items() if user["id"] == user_id]

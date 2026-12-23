@@ -211,12 +211,7 @@ paths:
       tags:
       - auth
       summary: Logout
-      description: 'Invalidate current session via Supabase /auth/v1/logout (scope=global).
-
-
-        Uses the user''s own Bearer token so Supabase can revoke the exact session,
-
-        rather than calling sign_out() on the shared service-role client (which was a no-op).'
+      description: End one shared guest session. Keep account-wide sign-out for student accounts.
       operationId: logout_auth_logout_post
       responses:
         '204':

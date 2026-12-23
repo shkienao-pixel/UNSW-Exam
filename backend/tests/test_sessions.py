@@ -310,3 +310,22 @@ def test_unconfirmed_recovery_never_shows_success_or_retries(result, status):
         )
     assert response.status_code == status and put.call_count == 1
     assert "private" not in response.text and "example-password" not in response.text
+
+
+@pytest.mark.parametrize("guest,scope", [(True, "local"), (False, "global")])
+def test_signing_out_one_guest_keeps_other_visitors_sessions(guest, scope):
+    cfg = settings()
+    instance = create_app(cfg)
+    instance.dependency_overrides[get_db] = lambda: MagicMock()
+    identity = {"id": USER_ID, "email": EMAIL, "is_guest": guest}
+    first, second = token(ttl=300), token(ttl=600)
+    with TestClient(instance) as client, patch("app.routers.auth.httpx.post") as remote:
+        cache = instance.state.sessions
+        for session in (first, second):
+            cache.remember(session, identity)
+        result = client.post("/auth/logout", headers={"Authorization": "Bearer " + first})
+        assert result.status_code == 204
+        assert remote.call_args.args[0] == f"{cfg.supabase_url}/auth/v1/logout?scope={scope}"
+        assert remote.call_args.kwargs["headers"]["Authorization"] == "Bearer " + first
+        assert cache.lookup(first) is None
+        assert cache.lookup(second) == (identity if guest else None)
