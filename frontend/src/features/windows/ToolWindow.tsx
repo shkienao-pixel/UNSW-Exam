@@ -12,6 +12,8 @@ function smallScreen() {
   return window.matchMedia('(max-width:760px)').matches
 }
 interface Gesture {
+  pointerId: number
+  latest: Placement
   x: number
   y: number
   initial: Placement
@@ -80,14 +82,29 @@ export function ToolWindow({ kind, children, title, actions, icon, close, minimi
   }, [busy])
   function gesture(mode: Gesture['mode']) {
     return (e: PointerEvent<HTMLElement>) => {
-      if (large || small || e.button !== 0 || (e.target as Element).closest('button,select,a,input')) return
-      drag.current = { x: e.clientX, y: e.clientY, initial: frame, mode }
+      if (
+        large ||
+        small ||
+        drag.current ||
+        e.button !== 0 ||
+        (e.target as Element).closest('button,select,a,input')
+      )
+        return
+      drag.current = {
+        pointerId: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        initial: frame,
+        latest: frame,
+        mode,
+      }
       e.currentTarget.setPointerCapture(e.pointerId)
     }
   }
   function move(e: PointerEvent) {
-    if (!drag.current) return
-    const { initial, mode, x, y } = drag.current
+    const active = drag.current
+    if (!active || e.pointerId !== active.pointerId) return
+    const { initial, mode, x, y } = active
     const dx = e.clientX - x,
       dy = e.clientY - y
     const next =
@@ -98,13 +115,17 @@ export function ToolWindow({ kind, children, title, actions, icon, close, minimi
             w: Math.min(innerWidth - initial.x - 10, initial.w + (mode === 'height' ? 0 : dx)),
             h: Math.min(innerHeight - initial.y - 10, initial.h + (mode === 'width' ? 0 : dy)),
           }
-    set(fit(next, innerWidth, innerHeight))
+    active.latest = fit(next, innerWidth, innerHeight)
+    set(active.latest)
   }
-  function finish() {
-    if (drag.current) {
-      drag.current = null
-      persist(kind, frame)
-    }
+  function finish(e: PointerEvent) {
+    const active = drag.current
+    if (!active || active.pointerId !== e.pointerId) return
+    // A browser may coalesce the last move. React can also defer that render until
+    // after pointerup. Cancellation and lost capture have no reliable coordinates.
+    if (e.type === 'pointerup') move(e)
+    drag.current = null
+    persist(kind, active.latest)
   }
   function raise() {
     if (panel.current && Number(panel.current.style.zIndex) < layer)

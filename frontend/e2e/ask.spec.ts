@@ -200,10 +200,27 @@ test('the tool window follows the mobile viewport or remembers its desktop posit
   await page.mouse.down()
   await page.mouse.move(230, 110, { steps: 8 })
   await page.mouse.up()
-  await expect.poll(async () => (await win.boundingBox())!.x).toBeLessThan(215)
+  const position = async () => {
+    const { x, y } = (await win.boundingBox())!
+    return [Math.round(x), Math.round(y)]
+  }
+  await expect.poll(position).toEqual([170, 85])
+  const handle = (await win.locator('.window-resize.both').boundingBox())!
+  const start = { x: handle.x + handle.width / 2, y: handle.y + handle.height / 2 }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(start.x + 42, start.y + 34, { steps: 3 })
+  await page.mouse.up()
+  const size = async () => {
+    const { width, height } = (await win.boundingBox())!
+    return [Math.round(width), Math.round(height)]
+  }
+  const expectedSize = [Math.round(before.width) + 42, Math.round(before.height) + 34]
+  await expect.poll(size).toEqual(expectedSize)
   await btn('关闭').click()
   await btn('AI 问答').click()
-  await expect.poll(async () => (await win.boundingBox())!.x).toBeLessThan(215)
+  await expect.poll(position).toEqual([170, 85])
+  await expect.poll(size).toEqual(expectedSize)
   await btn('放大').click()
   await expect(btn('还原')).toBeVisible()
   await page.keyboard.press('Escape')
