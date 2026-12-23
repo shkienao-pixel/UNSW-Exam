@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { readThread, saveThread } from '@/features/ask/history'
-import { materialLink, materialRoute, sourceLink } from '@/features/resources/files'
+import { materialLink, materialRoute, sourceLink, pdfLink } from '@/features/resources/files'
 import type { Artifact } from '@/lib/types'
 import { returnRoute } from '@/lib/return-route'
 
@@ -53,4 +53,17 @@ it('stores the material identity without the signed token across repeated chat s
   const restored = readThread('test')[0].sources![0]
   expect(sourceLink('cs-1', restored)).toBe('/files/cs-1/2')
   expect(restored.file_name).toBe('Lecture.pdf')
+})
+
+it('carries a verified PDF page through sign-in without persisting a signed URL', () => {
+  expect(sourceLink('cs-1', source, 19)).toBe('/files/cs-1/2?page=19')
+  expect(returnRoute('/files/cs-1/2?page=19&token=private')).toBe('/files/cs-1/2?page=19')
+  expect(returnRoute('/files/cs-1/2?page=19%26unsafe')).toBe('/files/cs-1/2')
+  expect(pdfLink(signed, 19)).toBe(signed + '#page=19')
+  expect(pdfLink('javascript:alert(1)', 19)).toBeUndefined()
+  expect(
+    sourceLink('cs-1', { ...source, storage_url: 'https://books.invalid/doc.pdf?download=false' }, 19),
+  ).toBe('https://books.invalid/doc.pdf?download=false#page=19')
+  expect(sourceLink('cs-1', { ...source, file_name: 'guide.docx' }, 19)).toBe('/files/cs-1/2')
+  for (const n of [NaN, 0, 1.2, -1, 1e15]) expect(sourceLink('cs-1', source, n)).toBe('/files/cs-1/2')
 })

@@ -51,10 +51,28 @@ export function materialRoute(courseId: string, id: number) {
   return '/files/' + courseId + '/' + id
 }
 export type SavedSource = AskSource & { renew?: boolean }
-export function sourceLink(courseId: string, source: SavedSource) {
-  return source.renew || signedStorage(source.storage_url)
-    ? materialRoute(courseId, source.artifact_id)
-    : fileUrl(source.storage_url)
+export function citationPage(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= 9999
+    ? value
+    : undefined
+}
+
+export function pdfLink(url: string | undefined, page?: number) {
+  const safe = fileUrl(url)
+  const n = citationPage(page)
+  if (!safe || !n) return safe
+  const target = new URL(safe)
+  target.hash = 'page=' + n
+  return target.href
+}
+
+export function sourceLink(courseId: string, source: SavedSource, page?: number) {
+  const n = /\.pdf$/i.test(source.file_name) ? citationPage(page) : undefined
+  if (source.renew || signedStorage(source.storage_url)) {
+    const route = materialRoute(courseId, source.artifact_id)
+    return route && n ? route + '?page=' + n : route
+  }
+  return pdfLink(source.storage_url, n)
 }
 export function materialLink(file: Artifact) {
   if (file.is_locked) return

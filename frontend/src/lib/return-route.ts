@@ -14,6 +14,10 @@ export function returnRoute(value: string | null) {
     const item = url.searchParams.get(key)
     if (item && /^[a-z_-]{1,40}$/i.test(item)) query.set(key, item)
   }
+  if (url.pathname.startsWith('/files/')) {
+    const page = url.searchParams.get('page')
+    if (page && /^[1-9][0-9]{0,3}$/.test(page)) query.set('page', page)
+  }
   if (url.pathname.startsWith('/courses/')) {
     const view = query.get('view')
     const study = view === 'flashcards' || (view === 'quiz' && query.get('mode') === 'practice')

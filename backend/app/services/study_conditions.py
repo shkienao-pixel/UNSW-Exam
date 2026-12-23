@@ -1,0 +1,80 @@
+"""Domain-specific counterexamples from lecturer material. Ask for a rewrite, never set a key."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+
+def assumptions(prompt: str, selected: str, english: str) -> list[str]:
+    """Look at the selected option, not statements intentionally used as distractors."""
+    q, answer, reason = [
+        unicodedata.normalize("NFKC", value).casefold().replace("−", "-")
+        for value in (prompt, selected, english)
+    ]
+    text = q + " " + answer + " " + reason
+    points = []
+    if (
+        re.search(r"\b(?:1|one)[ -]?(?:nn|nearest)|\bk\s*=\s*1\b", text)
+        and "train" in text
+        and re.search(r"zero|\b0\b|100\s*%|perfect", answer or reason)
+        and not re.search(
+            r"distinct|unique|duplicat|conflicting|no ties|breaks? ties|tie.break|unless|not (?:always|guaranteed|necessarily)",
+            q + " " + answer,
+        )
+    ):
+        points.append(
+            "For zero resubstitution error state that every training vector is distinct and "
+            "the query includes itself. With conflicting duplicate labels the claim can fail."
+        )
+    if (
+        "centroid" in q
+        and re.search(
+            r"multi.?modal|two (?:distinct )?(?:clusters|modes)|multiple (?:clusters|modes)", q
+        )
+        and re.search(
+            r"will (?:perform poorly|misclassify|fail)|cannot classify|must (?:fail|misclassify)",
+            answer,
+        )
+        and not re.search(r"\d\s*,\s*\d|(?:centroids?|means?) (?:are|at)\s*[=(-]?\d", q)
+    ):
+        points.append(
+            "Multiple modes alone cannot guarantee a mistake. Give centroid and query coordinates and ask which class is selected."
+        )
+    if re.search(r"difference of gaussians?|\bdog filter\b", text):
+        if re.search(
+            r"high[- ]?pass|low[- ]?pass|band[- ]?pass|laplacian|dc (?:gain|response)", text
+        ):
+            if not re.search(
+                r"equal (?:weight|amplitude|area|coefficient|gain)|unit[- ](?:sum|integral|area|mass)|normali[sz]ed|a_?1\s*=\s*a_?2",
+                q,
+            ) or (
+                re.search("high[- ]?pass", answer)
+                and not re.search("not |rather than|unlike", answer)
+            ):
+                points.append(
+                    "Rewrite as a DC-gain calculation with two explicitly unit-integral Gaussians "
+                    "of different widths and equal unit weights. H(0)=1−1=0 and the response tends "
+                    "to zero at high frequencies. The passband is intermediate. Do not identify "
+                    "edge enhancement with a pure high-pass response."
+                )
+    if re.search(r"\(-1\)\s*(?:\^|x\+y)|checkerboard", text) and re.search(
+        "dft|fourier|spectrum|frequenc", text
+    ):
+        if not re.search(r"\beven\b|[02468]\s*[×x]\s*\d*[02468]\b", q):
+            points.append(
+                "State in the question that the DFT uses an image with both dimensions even for an exact half-grid frequency shift."
+            )
+    if (
+        "imaginary" in text
+        and re.search("inverse (?:2d )?(?:dft|fourier)|idft|ifft", text)
+        and re.search("discard|zero|negligible|round.off|numerical", answer or reason)
+        and not re.search(
+            "hermitian|conjugate.symmetr|real (?:spatial|output)|real.valued output|real even|real and (?:even|symmetric)",
+            q,
+        )
+    ):
+        points.append(
+            "State in the question that the filtered spectrum is conjugate symmetric, otherwise the inverse transform can be complex."
+        )
+    return points

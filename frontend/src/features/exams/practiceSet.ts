@@ -1,6 +1,6 @@
 import type { AskSource, QuizQuestion } from '@/lib/types'
 
-export type QuizItem = QuizQuestion & { source_artifact_id?: number }
+export type QuizItem = QuizQuestion & { source_artifact_id?: number; source_page?: number }
 export function parsePractice(content: string | null): { questions: QuizItem[]; sources: AskSource[] } {
   try {
     const value = JSON.parse(content || '[]')

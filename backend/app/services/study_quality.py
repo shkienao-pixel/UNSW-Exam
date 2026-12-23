@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from app.services.bilingual import pair, split_pair
 from app.services.study_arithmetic import inconsistent_sum
+from app.services.study_conditions import assumptions
 from app.services.study_models import StudyModel
 
 logger = logging.getLogger(__name__)
@@ -24,11 +25,9 @@ ITEM_RULES = """Write self-contained English questions for an international stud
 - Test a counterexample before saying always/never. State thresholds, tie rules, training vs test,
   normalisation conventions, padding or boundary conditions WHEN they affect the answer.
   If a slide is simplified or extraction is garbled, qualify the claim or use a clearer concept.
-  Give concrete input values rather than treating trends as guarantees. Define discrete vs continuous
-  signals, DFT scaling, even dimensions and real-output conditions when relevant. Check a filter at
-  DC AND at very high frequencies. State kernel weights. Do not conflate edge enhancement and passband.
-  For nearest neighbours specify distinct inputs or tie-breaking and whether self is included.
-  For claims about bias, scaling or accuracy give a concrete distribution or ask about a tendency.
+  Give concrete inputs. State the exact formula convention, boundary and tie handling IN THE QUESTION.
+  Label trends as such. Make sure the data uniquely implies the answer. Beware of duplicate data,
+  hidden sampling assumptions and differences between continuous and discrete transforms.
 - Compute BEFORE writing distractors. Recalculate from original values, include a compact substitution
   and state rounding precision. Never fabricate what wrong arithmetic a distractor came from. Do not
   repeat a concept as both a recall prompt and a choice question. Do not number the questions.
@@ -179,6 +178,11 @@ def _required(item: dict, solution: dict) -> list[str]:
         corrections.append("Resolve the independent solution conflict. Make the item unambiguous.")
     try:
         phrases = split_pair(item.get(_field(item)))
+        options = item.get("options")
+        selected = ""
+        if isinstance(options, list) and len(options) == 4 and _key(item) in ("A", "B", "C", "D"):
+            selected = str(options[ord(_key(item)) - ord("A")])
+        corrections.extend(assumptions(_prompt(item), selected, phrases[0]))
         if any(inconsistent_sum(text) for text in phrases):
             corrections.append(
                 "A numerical equality is false. Recompute both versions and the key."

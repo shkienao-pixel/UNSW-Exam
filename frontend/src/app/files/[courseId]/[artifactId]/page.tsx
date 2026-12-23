@@ -1,18 +1,26 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useEffect, Suspense } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { Blank, Button, Loading } from '@/design/ui'
 import { useResource } from '@/hooks/useResource'
 import { useAuth } from '@/lib/auth-context'
 import { artifacts } from '@/lib/http/courses'
 import { useLang } from '@/lib/i18n'
 import { loginRoute } from '@/lib/return-route'
-import { materialRoute, signedStorage, fileUrl } from '@/features/resources/files'
+import { materialRoute, signedStorage, pdfLink } from '@/features/resources/files'
 
 /** A bookmarked citation can be reopened later without keeping a temporary download URL. */
 export default function MaterialPage() {
+  return (
+    <Suspense fallback={<Loading full />}>
+      <ResolvedFile />
+    </Suspense>
+  )
+}
+function ResolvedFile() {
+  const page = Number(useSearchParams().get('page'))
   const { courseId, artifactId } = useParams<{ courseId: string; artifactId: string }>()
   const request = materialRoute(courseId, Number(artifactId))
   const { user, loading, retry, restoreError } = useAuth()
@@ -22,7 +30,9 @@ export default function MaterialPage() {
   const link = useResource(user && request ? user.id + request : null, () =>
     artifacts.link(courseId, Number(artifactId)),
   )
-  const target = signedStorage(link.data?.storage_url) ? fileUrl(link.data?.storage_url) : undefined
+  const target = signedStorage(link.data?.storage_url)
+    ? pdfLink(link.data?.storage_url, /\.pdf$/i.test(link.data?.file_name || '') ? page : undefined)
+    : undefined
   useEffect(() => {
     if (loading || restoreError) return
     if (!user) router.replace(loginRoute())

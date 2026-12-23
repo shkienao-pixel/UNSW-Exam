@@ -10,7 +10,7 @@ import { courseUrl } from '@/lib/navigation'
 import Link from 'next/link'
 import { parsePractice, readRound, storeRound, freshRound, type PracticeRound } from './practiceSet'
 import { Blank, Button, Notice } from '@/design/ui'
-import { sourceLink } from '@/features/resources/files'
+import { sourceLink, citationPage } from '@/features/resources/files'
 import { AnswerPair, ChoiceAnswer } from '@/features/bilingual/AnswerPair'
 import { TranslatablePanel } from './Translation'
 
@@ -97,6 +97,7 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
         const q = questions[i]
         const answer = answers[i]
         const source = sources.find((s) => s.artifact_id === q.source_artifact_id)
+        const page = source && /\.pdf$/i.test(source.file_name) ? citationPage(q.source_page) : undefined
         return (
           <article
             className="panel inset question-body stack"
@@ -152,14 +153,15 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
                 <div className="cluster">
                   {(source ? [source] : sources.slice(0, 3)).map(
                     (s) =>
-                      sourceLink(courseId, s) && (
+                      sourceLink(courseId, s, page) && (
                         <a
                           className="action-link"
                           key={s.artifact_id}
                           rel="noopener noreferrer"
                           target="_blank"
-                          href={sourceLink(courseId, s)}
+                          href={sourceLink(courseId, s, page)}
                         >
+                          {page && <strong>{zh ? '第 ' + page + ' 页' : 'p. ' + page}</strong>}
                           {s.file_name}
                           <ExternalLink size={15} />
                         </a>

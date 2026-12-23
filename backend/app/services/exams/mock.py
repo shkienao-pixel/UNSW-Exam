@@ -9,7 +9,7 @@ from supabase import Client
 
 from app.core.exceptions import AppError
 from app.services.bilingual import answer_rule
-from app.services.generate_service import _chat, _extract_json
+from app.services.generate_service import _extract_json, assemble_draft
 from app.services.retrieval.catalog import get_artifact_ids_by_doc_type
 from app.services.study_models import StudyModel, study_model
 from app.services.study_quality import ITEM_RULES, finalize, review
@@ -293,7 +293,6 @@ def draft_mock_questions(db: Client, course_id: str, params: dict) -> list[dict]
 
     system = (
         ITEM_RULES + "You are a careful university exam-paper writer.\n"
-        f"{type_instruction}\n\n"
         "Rules:\n"
         "1. Questions must be DIFFERENT from the examples — do NOT copy them.\n"
         "2. Match the voice of the real papers: wording, difficulty, pacing, and distractor style.\n"
@@ -317,36 +316,34 @@ def draft_mock_questions(db: Client, course_id: str, params: dict) -> list[dict]
         '"correct_answer":"【English】Answer. 【中文】答案。","explanation":null}]'
     )
 
+    payload = (
+        "Use this real-paper evidence as style reference. Infer the common voice and structure, then write the new paper.\n\n"
+        f"{past_sample}\n\n{visual_sample}\n\n"
+        "Return visual_ref for each generated question. Use null for non-visual questions. "
+        "Reference V1/V2/etc only if described above and needed to solve the problem."
+    )
+
+    def parse(row):
+        normalized = _normalize_mock_questions([row], 1, 1)
+        if not normalized:
+            raise ValueError("Invalid exam question")
+        question = normalized[0]
+        return question["question_type"], question
+
     try:
-        raw = _chat(
-            system,
-            "Use the following real-paper evidence as style reference.\n"
-            "First infer the common exam voice and structure, then write the new paper.\n\n"
-            f"{past_sample}\n\n{visual_sample}\n\n"
-            "Additional output rule:\n"
-            "Return visual_ref for each generated question. Use null for non-visual questions.\n"
-            "If you use a visual reference, set visual_ref to V1/V2/etc and write a question that depends on that visual.",
+        questions = assemble_draft(
             model,
+            type_instruction,
+            system,
+            payload,
+            {"mcq": num_mcq, "short_answer": num_short},
+            parse,
             timeout=260,
-            temperature=0.38,
-            top_p=0.9,
         )
+        questions = _normalize_mock_questions(questions, num_mcq, num_short)
     except Exception as exc:
         raise AppError("模拟题生成失败，请稍后重试。", 502) from exc
 
-    content_str = _extract_json(raw)
-    try:
-        questions = json.loads(content_str)
-        if not isinstance(questions, list):
-            questions = []
-    except Exception:
-        questions = []
-
-    if not questions:
-        raise AppError("AI 未能生成有效题目，请重试")
-
-    if len(questions) != total:
-        raise AppError("模拟卷题量不足，请重新生成。", 502)
     reviewed = review(model, type_instruction, past_sample + "\n" + visual_sample, questions)
     questions = _normalize_mock_questions(reviewed, num_mcq, num_short)
     finalize(questions, total, evidence=past_sample)

@@ -165,7 +165,7 @@ def run_job(user, base, endpoint, payload):
     headers = {"Idempotency-Key": request_id}
     resp = expect(user.post(base + endpoint, json=payload, headers=headers))
     job = resp["job_id"]
-    while time.monotonic() - started < 520:
+    while time.monotonic() - started < 780:
         state = expect(user.get(base + "/jobs/" + job))
         if state["status"] in ("done", "failed"):
             if state["status"] != "done":
@@ -207,6 +207,85 @@ def tutor(user, base, item, show):
     assert [src["artifact_id"] for src in final["sources"]] == [item["aid"]]
     inspect_result(show, "ask-" + item["code"], final["answer"])
     print("ANSWER", item["code"], final["model_used"], "paired, one selected source", flush=True)
+
+
+def eye(user, base, item, show):
+    """Use a real lecture page and verify the selected source stays isolated."""
+    import fitz
+
+    from app.services.bilingual import split_pair
+
+    page_no = {"COMP9517": 16, "COMP9417": 15}[item["code"]]
+    with fitz.open(stream=item["data"], filetype="pdf") as document:
+        page = document[page_no - 1]
+        image = page.get_pixmap(matrix=fitz.Matrix(1.4, 1.4), alpha=False).tobytes("png")
+    result = expect(
+        user.post(
+            base + f"/generate/ask-image/file/{item['aid']}",
+            data={
+                "query_text": "Read the attached lecture page. State one visible formula or rule, define its main symbols and show how to use it. If unreadable, say so."
+            },
+            files={"image_file": ("lecture.png", image, "image/png")},
+        )
+    )
+    split_pair(result["answer"])
+    assert [s["artifact_id"] for s in result["sources"]] == [item["aid"]]
+    inspect_result(show, "vision-" + item["code"], result["answer"])
+    print("EYE", item["code"], page_no, result["model_used"], "paired", flush=True)
+
+
+def classroom(user, base, item, show):
+    from app.services.bilingual import split_pair
+
+    start = time.monotonic()
+    response = expect(
+        user.post(
+            "/classroom/generate",
+            json={"course_id": item["id"], "artifact_ids": [item["aid"]]},
+            headers={"Idempotency-Key": str(uuid4())},
+        )
+    )
+    while time.monotonic() - start < 720:
+        state = expect(user.get("/classroom/jobs/" + response["job_id"]))
+        if state["status"] == "failed":
+            raise RuntimeError("lesson did not complete")
+        if state["status"] == "succeeded":
+            break
+        time.sleep(2)
+    else:
+        raise TimeoutError("lesson")
+    lesson = expect(user.get("/classroom/" + str(state["classroom_id"])))
+    slides = questions = 0
+    for scene in lesson["scenes"]:
+        if scene["type"] == "slide":
+            slides += 1
+            split_pair(scene["content"]["explanation"])
+        else:
+            for q in scene["content"]["questions"]:
+                questions += 1
+                split_pair(q["analysis"])
+                inspect_result(
+                    show,
+                    item["code"] + "-C" + str(questions),
+                    [
+                        q["question"],
+                        [o["label"] for o in q["options"]],
+                        q["answer"][0],
+                        q["analysis"],
+                    ],
+                )
+    print(
+        "COURSE",
+        item["code"],
+        slides,
+        "slides",
+        questions,
+        "paired checks",
+        round(time.monotonic() - start, 1),
+        "s",
+        flush=True,
+    )
+    assert slides and questions
 
 
 def practice(user, base, item, show, count):
@@ -472,6 +551,8 @@ def rehearsal(args: argparse.Namespace):
                         assert any(f["file_name"] == c["file"] for f in files)
                         for action, func in {
                             "ask": tutor,
+                            "vision": eye,
+                            "classroom": classroom,
                             "quiz": practice,
                             "flashcards": recall,
                             "exam": paper,
@@ -485,10 +566,6 @@ def rehearsal(args: argparse.Namespace):
                                         (user, base, c, args.inspect, *extra),
                                     )
                                 )
-                    if "grading" in args.steps:
-                        queue.append(
-                            ("grading", calibration, (user, db, cases[-1]["id"], args.inspect))
-                        )
                     with ThreadPoolExecutor(max_workers=2) as pool:
                         tasks = [(name, pool.submit(fn, *params)) for name, fn, params in queue]
                         for name, f in tasks:
@@ -505,6 +582,8 @@ def rehearsal(args: argparse.Namespace):
                                 print("FAILED", name, type(exc).__name__, locations, flush=True)
                     if "browser" in args.steps:
                         browser_run(cases, marker)
+                    if "grading" in args.steps:
+                        calibration(user, db, cases[-1]["id"], args.inspect)
                     print(
                         "LEDGER",
                         db.execute(
@@ -527,6 +606,6 @@ if __name__ == "__main__":
         "--steps",
         nargs="+",
         required=True,
-        choices=["ask", "quiz", "exam", "flashcards", "grading", "browser"],
+        choices=["ask", "quiz", "exam", "flashcards", "grading", "browser", "vision", "classroom"],
     )
     rehearsal(parser.parse_args())

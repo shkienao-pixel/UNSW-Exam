@@ -11,7 +11,7 @@ from supabase import Client
 from app.core.config import get_settings
 from app.services import job_service
 from app.services.artifact_service import download_artifact_bytes
-from app.services.bilingual import answer_rule
+from app.services.bilingual import answer_rule, pair, split_pair
 from app.services.course_files import list_artifacts_by_ids
 from app.services.llm_key_service import get_api_key
 from app.services.text_extractor import extract_text
@@ -192,25 +192,79 @@ def _call_openai(content: str, openai_key: str) -> dict:
     return _extract_json(resp.choices[0].message.content or "")
 
 
+def _checked_lesson(model, raw: dict, content: str) -> dict:
+    """Keep the classroom player's schema while checking the same questions as standalone sets."""
+    from app.services.lesson_schema import Lesson, Option
+    from app.services.study_quality import finalize, review
+
+    lesson = Lesson.model_validate(raw)
+    quiz = []
+    items = []
+    for scene in lesson.scenes:
+        if scene.type == "slide":
+            scene.content.explanation = pair(*split_pair(scene.content.explanation))
+            continue
+        for question in scene.content.questions:
+            if len(question.answer) != 1 or len(question.options) != 4:
+                raise ValueError("Expected a single-answer classroom question")
+            labels = [o.label for o in question.options]
+            position = [o.value for o in question.options].index(question.answer[0])
+            quiz.append(question)
+            items.append(
+                {
+                    "question": question.question,
+                    "options": labels,
+                    "answer": "ABCD"[position],
+                    "explanation": question.analysis,
+                }
+            )
+    if not quiz:
+        raise ValueError("No classroom exercises")
+    verified = review(
+        model,
+        "Self-contained English checkpoint MCQs on the lesson with bilingual explanations.",
+        content,
+        items,
+    )
+    for slot, row in zip(quiz, finalize(verified, len(items), evidence=content), strict=True):
+        slot.question = row["question"]
+        slot.options = [
+            Option(label=label, value=letter)
+            for label, letter in zip(row["options"], "ABCD", strict=True)
+        ]
+        slot.answer = [row["answer"]]
+        slot.analysis = row["explanation"]
+    return lesson.model_dump()
+
+
 def _generate_with_llm(db: Client, content: str) -> dict:
     """Use the deployment's selected study connection."""
     from app.services.study_models import study_model, uses_deepseek
 
     if uses_deepseek():
-        return _extract_json(
-            study_model(db).complete(
+        from app.services.study_quality import ITEM_RULES
+
+        model = study_model(db)
+        raw = _extract_json(
+            model.complete(
                 messages=[
-                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {
+                        "role": "system",
+                        "content": _SYSTEM_PROMPT + "\nFor quiz scenes only:\n" + ITEM_RULES,
+                    },
                     {
                         "role": "user",
                         "content": f"以下是课程材料，请据此生成互动课堂：\n\n{content}",
                     },
                 ],
                 temperature=0.4,
-                max_tokens=14000,
+                max_tokens=24000,
+                thinking=True,
                 timeout=240,
             )
         )
+
+        return _checked_lesson(model, raw, content)
 
     # 尝试 Gemini
     try:

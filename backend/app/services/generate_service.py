@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter
@@ -94,6 +95,7 @@ def _chat(
     timeout: float = 120,
     *,
     fast: bool = False,
+    thinking: bool = False,
 ) -> str:
     return model.complete(
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -101,6 +103,7 @@ def _chat(
         top_p=top_p,
         timeout=timeout,
         fast=fast,
+        thinking=thinking,
     )
 
 
@@ -196,6 +199,73 @@ def _anchor_page(
     return _unique_page(cache[aid], phrase)
 
 
+def assemble_draft(
+    model: StudyModel,
+    task: str,
+    instructions: str,
+    payload: str,
+    quotas: dict[str, int],
+    parse: Callable[[dict], tuple[str, dict]],
+    *,
+    timeout: float = 230,
+) -> list[dict]:
+    """Keep valid candidates, fill missing slots at most once and never return a partial set."""
+    remaining = quotas.copy()
+    result = []
+    prompts = set()
+    for attempt in range(2):
+        request = task
+        message = payload
+        if attempt:
+            counts = {k: v for k, v in remaining.items() if v}
+            request = (
+                "Finish an incomplete set. Return ONLY the following NEW items by type/count: "
+                + json.dumps(counts)
+                + ". Do not repeat any existing prompt. Do not return the original set."
+            )
+            message += "\n\nExisting prompts to avoid:\n" + json.dumps(
+                [
+                    item.get("question") or item.get("front") or item.get("question_text")
+                    for item in result
+                ],
+                ensure_ascii=False,
+            )
+        try:
+            raw = _chat(
+                request + "\n" + instructions,
+                message,
+                model,
+                temperature=0.43,
+                top_p=0.93,
+                timeout=timeout,
+                thinking=True,
+            )
+            rows = json.loads(_extract_json(raw))
+        except ValueError:
+            rows = []
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            try:
+                kind, item = parse(row)
+            except (ValueError, TypeError, KeyError):
+                continue
+            prompt = item.get("question") or item.get("front") or item.get("question_text")
+            if not isinstance(prompt, str) or not prompt.strip() or not remaining.get(kind):
+                continue
+            text = " ".join(prompt.casefold().split())
+            if text in prompts:
+                continue
+            result.append(item)
+            prompts.add(text)
+            remaining[kind] -= 1
+        if not any(remaining.values()):
+            return result
+    raise ValueError("Could not produce a complete set")
+
+
 def _collection(
     db: Client, request: GenerationRequest, context: ResolvedContext, *, quiz: bool
 ) -> list[dict]:
@@ -205,7 +275,12 @@ def _collection(
     if not evidence.strip():
         raise ValueError("No study material")
     if quiz:
-        task = f"Write exactly {n} new four-option MCQs from the supplied material."
+        task = (
+            f"Write exactly {n} new four-option MCQs from the supplied material. "
+            f"For at least {(n + 1) // 2} use a new numerical or concrete applied scenario "
+            "in which changing the inputs changes the answer. Cover the beginning, middle and end of the material. "
+            "Use short explicit givens and include the decisive calculation in both explanations."
+        )
         schema = (
             'Use {"question":"...","options":["...","...","...","..."],"answer":"A","explanation":"...",'
             '"source_file":"exact filename","anchor":"a short verbatim phrase from the supporting excerpt"}. '
@@ -213,7 +288,11 @@ def _collection(
             "Do not invent a citation. Never paraphrase an anchor. "
         )
     else:
-        task = f"Write exactly {n} flashcards from the supplied material. Mix recall and applied four-option MCQs."
+        task = (
+            f"Write exactly {n} flashcards from the supplied material. "
+            "Start with a concept recall question. Interleave 8 recall prompts with 7 applied four-option MCQs. "
+            "Each card must teach a different skill. Use examples a student can solve in under one minute."
+        )
         schema = (
             'Use {"type":"vocab","front":"...","back":"..."} or '
             '{"type":"mcq","question":"...","options":["...","...","...","..."],"answer":"A","explanation":"..."}. '
@@ -221,7 +300,6 @@ def _collection(
         )
     system = "\n".join(
         (
-            task,
             ITEM_RULES,
             schema,
             answer_rule("each explanation and each vocab back"),
@@ -238,10 +316,11 @@ def _collection(
         ensure_ascii=False,
     )
     validator = _quiz if quiz else _cards
-    raw = _chat(system, payload, model, temperature=0.43, top_p=0.93, timeout=230)
-    draft = [item.model_dump() for item in validator.validate_json(_extract_json(raw))]
-    if len(draft) != n:
-        raise ValueError("Wrong number of generated items")
+
+    def parse(row):
+        return "mcq" if quiz else "flashcard", validator.validate_python([row])[0].model_dump()
+
+    draft = assemble_draft(model, task, system, payload, {"mcq" if quiz else "flashcard": n}, parse)
     checked = review(model, task + " " + schema, evidence, draft)
     items = [item.model_dump() for item in validator.validate_python(checked)]
     return finalize(items, n, evidence=evidence)
