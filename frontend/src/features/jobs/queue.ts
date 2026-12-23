@@ -133,8 +133,13 @@ export class JobQueue {
       const status = await inspect(h, requestSignal)
       if (!valid()) return
       this.put({ ...h, ...status })
-      if (status.status === 'pending') this.schedule(h, 2000)
-      else {
+      if (status.status === 'pending') {
+        // Share the polling budget across sets. Allow time for reading, grading and saving notes.
+        const pending = this.jobs.filter(
+          (job) => job.status === 'pending' || job.status === 'checking',
+        ).length
+        this.schedule(h, 2000 * Math.max(1, pending))
+      } else {
         forget(this.user, h)
         this.refresh()
         this.later(h.requestId, status.status === 'done' ? 12000 : 25000, () => this.dismiss(h))

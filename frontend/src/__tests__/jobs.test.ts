@@ -113,3 +113,25 @@ test('never invent a worker stage from a queued, unknown or unconfirmed state', 
   expect(stageText({ ...handle, status: 'checking' }, true)).toBeUndefined()
   expect(stageText({ ...handle, status: 'done', result: 'saved' }, true)).toBeUndefined()
 })
+
+test('three concurrent sets leave capacity for answers and the library, without duplicate purchases', async () => {
+  const status = vi.fn(async () => Response.json({ status: 'processing', request_payload: { progress: 60 } }))
+  const send = vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method === 'POST'
+      ? Response.json({ job_id: crypto.randomUUID(), session_id: crypto.randomUUID() })
+      : status(),
+  )
+  vi.stubGlobal('fetch', send)
+  const queue = new JobQueue('owner', vi.fn())
+  const stop = queue.connect()
+  await Promise.all(
+    (['quiz', 'flashcards', 'exam_mock'] as const).map((kind) => queue.start({ courseId: 'intro', kind })),
+  )
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(queue.snapshot()).toHaveLength(3)
+  expect(queue.snapshot().every((job) => job.status === 'pending' && job.progress === 60)).toBe(true)
+  expect(send.mock.calls.length - status.mock.calls.length).toBe(3)
+  expect(status.mock.calls.length).toBeGreaterThanOrEqual(24)
+  expect(status.mock.calls.length).toBeLessThanOrEqual(33)
+  stop()
+})
