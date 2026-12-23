@@ -1,0 +1,94 @@
+.review-scope .scoped-course {
+  color: var(--blue);
+  font-size: 14px;
+  min-width: 0;
+}
+.review-sheet {
+  container-type: inline-size;
+}
+.review-sheet section {
+  max-width: 650px;
+  padding: 4px 2px;
+}
+.review-label,
+.review-source,
+.review-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 560;
+  margin-bottom: 9px;
+}
+.review-label span {
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.review-prompt {
+  overflow-wrap: anywhere;
+  margin-bottom: 26px;
+}
+.review-prompt .readable,
+.review-prompt .study-plain {
+  color: var(--ink);
+  font-size: clamp(18px, 5.6cqw, 23px);
+  line-height: 1.36;
+  letter-spacing: -0.024em;
+  font-weight: 620;
+  text-wrap: pretty;
+}
+.review-sheet textarea {
+  display: block;
+  width: 100%;
+  min-height: 104px;
+  height: clamp(116px, 19dvh, 172px);
+  resize: vertical;
+  border-radius: 17px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 14px 16px;
+  font-size: 17px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.review-sheet textarea:focus {
+  outline: 2px solid var(--focus);
+}
+.review-sheet .fine {
+  text-wrap: pretty;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.review-source {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: var(--hairline);
+  font-size: 14px;
+}
+.review-source .source-trigger {
+  max-width: 65%;
+}
+.review-actions {
+  border-top: var(--hairline);
+  padding: 12px 20px;
+  flex-wrap: wrap;
+}
+.review-actions button {
+  min-height: 44px;
+  font-size: 15px;
+}
+@media (max-width: 360px) {
+  .review-actions {
+    padding: 10px 14px;
+  }
+  .review-actions button {
+    font-size: 14px;
+  }
+  .review-actions .btn {
+    padding-inline: 12px;
+  }
+}

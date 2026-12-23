@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import sys
 import os
+import sys
 from datetime import datetime, timezone
 
 import pytest
@@ -12,11 +12,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from pydantic import ValidationError
 
-from app.models.course import CourseCreate, CourseOut, ArtifactOut, ScopeSetCreate, ScopeSetOut
+from app.models.course import ArtifactOut, CourseCreate, CourseOut, ScopeSetCreate
 from app.routers.generate import GenerateRequest, TranslateRequest
 
-
 # ── CourseCreate ──────────────────────────────────────────────────────────────
+
 
 class TestCourseCreate:
     def test_valid(self):
@@ -48,6 +48,7 @@ class TestCourseCreate:
 
 # ── CourseOut ─────────────────────────────────────────────────────────────────
 
+
 class TestCourseOut:
     def test_valid(self):
         now = datetime.now(timezone.utc)
@@ -63,12 +64,17 @@ class TestCourseOut:
 
 # ── ArtifactOut ───────────────────────────────────────────────────────────────
 
+
 class TestArtifactOut:
     def test_defaults(self):
         now = datetime.now(timezone.utc)
         a = ArtifactOut(
-            id=1, course_id="c1", file_name="test.pdf",
-            file_hash="abc", file_path=None, created_at=now
+            id=1,
+            course_id="c1",
+            file_name="test.pdf",
+            file_hash="abc",
+            file_path=None,
+            created_at=now,
         )
         assert a.file_type == "pdf"
         assert a.status == "approved"
@@ -78,9 +84,13 @@ class TestArtifactOut:
     def test_optional_fields(self):
         now = datetime.now(timezone.utc)
         a = ArtifactOut(
-            id=2, course_id="c1", file_name="doc.pdf",
-            file_hash="xyz", file_path="/path/file.pdf",
-            file_type="pdf", status="pending",
+            id=2,
+            course_id="c1",
+            file_name="doc.pdf",
+            file_hash="xyz",
+            file_path="/path/file.pdf",
+            file_type="pdf",
+            status="pending",
             storage_path="bucket/doc.pdf",
             storage_url="https://cdn.example.com/doc.pdf",
             uploaded_by="user-uuid",
@@ -91,37 +101,61 @@ class TestArtifactOut:
 
     def test_doc_type_defaults_to_lecture(self):
         now = datetime.now(timezone.utc)
-        a = ArtifactOut(id=3, course_id="c1", file_name="f.pdf",
-                        file_hash="h", created_at=now)
+        a = ArtifactOut(id=3, course_id="c1", file_name="f.pdf", file_hash="h", created_at=now)
         assert a.doc_type == "lecture"
 
     def test_doc_type_revision_accepted(self):
         now = datetime.now(timezone.utc)
-        a = ArtifactOut(id=4, course_id="c1", file_name="r.pdf",
-                        file_hash="h", created_at=now, doc_type="revision")
+        a = ArtifactOut(
+            id=4,
+            course_id="c1",
+            file_name="r.pdf",
+            file_hash="h",
+            created_at=now,
+            doc_type="revision",
+        )
         assert a.doc_type == "revision"
 
     def test_doc_type_past_exam_accepted(self):
         now = datetime.now(timezone.utc)
-        a = ArtifactOut(id=5, course_id="c1", file_name="e.pdf",
-                        file_hash="h", created_at=now, doc_type="past_exam")
+        a = ArtifactOut(
+            id=5,
+            course_id="c1",
+            file_name="e.pdf",
+            file_hash="h",
+            created_at=now,
+            doc_type="past_exam",
+        )
         assert a.doc_type == "past_exam"
 
     def test_doc_type_invalid_rejected(self):
         now = datetime.now(timezone.utc)
         with pytest.raises(ValidationError):
-            ArtifactOut(id=6, course_id="c1", file_name="x.pdf",
-                        file_hash="h", created_at=now, doc_type="slides")
+            ArtifactOut(
+                id=6,
+                course_id="c1",
+                file_name="x.pdf",
+                file_hash="h",
+                created_at=now,
+                doc_type="slides",
+            )
 
     def test_doc_type_in_serialization(self):
         now = datetime.now(timezone.utc)
-        a = ArtifactOut(id=7, course_id="c1", file_name="f.pdf",
-                        file_hash="h", created_at=now, doc_type="tutorial")
+        a = ArtifactOut(
+            id=7,
+            course_id="c1",
+            file_name="f.pdf",
+            file_hash="h",
+            created_at=now,
+            doc_type="tutorial",
+        )
         d = a.model_dump()
         assert d["doc_type"] == "tutorial"
 
 
 # ── ScopeSetCreate ────────────────────────────────────────────────────────────
+
 
 class TestScopeSetCreate:
     def test_valid(self):
@@ -139,6 +173,7 @@ class TestScopeSetCreate:
 
 # ── GenerateRequest ───────────────────────────────────────────────────────────
 
+
 class TestGenerateRequest:
     def test_defaults(self):
         r = GenerateRequest()
@@ -154,6 +189,7 @@ class TestGenerateRequest:
 
 
 # ── TranslateRequest ──────────────────────────────────────────────────────────
+
 
 class TestTranslateRequest:
     def test_defaults(self):

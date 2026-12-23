@@ -1,12 +1,17 @@
 from __future__ import annotations
+
 import logging
-import re
 from dataclasses import dataclass
 from typing import Any
+
 from supabase import Client
+
+from .catalog import approved_files
+from .chunking import is_chinese
 from .dense_retriever import ChunkHit, dense_retrieve
 from .fusion import rrf_fuse
 from .sparse_retriever import sparse_retrieve
+from .vectors import translate_query
 
 logger = logging.getLogger(__name__)
 
@@ -22,11 +27,15 @@ class RetrievalConfig:
 
 
 FLASHCARD_CONFIG = RetrievalConfig(
-    dense_top_k=25, sparse_top_k=25, final_top_k=12,
+    dense_top_k=25,
+    sparse_top_k=25,
+    final_top_k=12,
     query="key concepts definitions algorithms important terms",
 )
 QUIZ_CONFIG = RetrievalConfig(
-    dense_top_k=30, sparse_top_k=30, final_top_k=15,
+    dense_top_k=30,
+    sparse_top_k=30,
+    final_top_k=15,
     query="exam questions practice problems solutions worked examples",
 )
 
@@ -38,10 +47,12 @@ def multi_retrieve(
     artifact_ids: list[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Run dense+sparse retrieval, fuse with RRF, enrich with artifact metadata."""
+    if artifact_ids == [] or config.final_top_k <= 0:
+        return []
     query = config.query or "course concepts key points"
-    queries = _bilingual_queries(query) if config.bilingual else [query]
+    queries = _bilingual_queries(supabase, query) if config.bilingual else [query]
 
-    dense_hits = dense_retrieve(course_id, queries, config.dense_top_k, artifact_ids)
+    dense_hits = dense_retrieve(supabase, course_id, queries, config.dense_top_k, artifact_ids)
 
     sparse_hits: list[ChunkHit] = []
     if not config.dense_only:
@@ -50,24 +61,23 @@ def multi_retrieve(
     if dense_hits and sparse_hits:
         fused = rrf_fuse([dense_hits, sparse_hits], top_k=config.final_top_k)
     elif dense_hits:
-        fused = dense_hits[:config.final_top_k]
+        fused = dense_hits[: config.final_top_k]
     elif sparse_hits:
-        fused = sparse_hits[:config.final_top_k]
+        fused = sparse_hits[: config.final_top_k]
     else:
         fused = _db_fallback(supabase, course_id, config.final_top_k, artifact_ids)
 
-    return _enrich(supabase, fused)
+    return _enrich(supabase, course_id, fused)
 
 
-def _bilingual_queries(query: str) -> list[str]:
-    if len(re.findall(r"[\u4e00-\u9fff]", query)) > max(1, len(query) * 0.1):
+def _bilingual_queries(db: Client, query: str) -> list[str]:
+    if is_chinese(query):
         try:
-            from app.services.rag_service import _translate_zh_to_en
-            en = _translate_zh_to_en(query)
-            if en and en.strip().lower() != query.strip().lower():
+            en = translate_query(db, query)
+            if en and en.strip().casefold() != query.strip().casefold():
                 return [query, en]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.info("Using original query only (%s)", type(exc).__name__)
     return [query]
 
 
@@ -77,11 +87,15 @@ def _db_fallback(
     top_k: int,
     artifact_ids: list[int] | None,
 ) -> list[ChunkHit]:
+    if artifact_ids == [] or top_k <= 0:
+        return []
     q = (
         supabase.table("artifact_chunks")
         .select("id, artifact_id, chunk_index, content")
         .eq("course_id", course_id)
-        .limit(top_k * 3)
+        .order("artifact_id")
+        .order("chunk_index")
+        .limit(top_k)
     )
     if artifact_ids:
         q = q.in_("artifact_id", artifact_ids)
@@ -97,17 +111,8 @@ def _db_fallback(
     ]
 
 
-def _enrich(supabase: Client, hits: list[ChunkHit]) -> list[dict[str, Any]]:
-    if not hits:
-        return []
-    art_ids = list({h.artifact_id for h in hits})
-    arts = (
-        supabase.table("artifacts")
-        .select("id, file_name, storage_url")
-        .in_("id", art_ids)
-        .execute()
-    ).data or []
-    art_map: dict[int, dict] = {a["id"]: a for a in arts}
+def _enrich(supabase: Client, course_id: str, hits: list[ChunkHit]) -> list[dict[str, Any]]:
+    art_map = approved_files(supabase, course_id, list({h.artifact_id for h in hits}))
     return [
         {
             "chunk_id": h.chunk_id,
@@ -115,8 +120,31 @@ def _enrich(supabase: Client, hits: list[ChunkHit]) -> list[dict[str, Any]]:
             "artifact_id": h.artifact_id,
             "chunk_index": h.chunk_index,
             "score": h.score,
-            "file_name": art_map.get(h.artifact_id, {}).get("file_name", ""),
-            "storage_url": art_map.get(h.artifact_id, {}).get("storage_url", ""),
+            "file_name": art_map[h.artifact_id]["file_name"],
+            "storage_url": art_map[h.artifact_id].get("storage_url") or "",
         }
         for h in hits
+        if h.artifact_id in art_map
     ]
+
+
+def search_chunks(
+    supabase: Client,
+    course_id: str,
+    query: str,
+    top_k: int = 6,
+    artifact_ids: list[int] | None = None,
+) -> list[dict[str, Any]]:
+    """Search the active course index with bilingual question expansion."""
+    return multi_retrieve(
+        supabase,
+        course_id,
+        RetrievalConfig(
+            dense_top_k=max(top_k * 3, 15),
+            sparse_top_k=max(top_k * 3, 15),
+            final_top_k=top_k,
+            query=query,
+            bilingual=is_chinese(query),
+        ),
+        artifact_ids,
+    )

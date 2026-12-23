@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="83" x2="40" y2="20" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0665f6"/><stop offset=".51" stop-color="#009dff"/><stop offset="1" stop-color="#53e2ff"/>
+    </linearGradient>
+    <linearGradient id="crease" x1="35" y1="28" x2="48" y2="71" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0451ca"/><stop offset=".44" stop-color="#1129bc"/><stop offset="1" stop-color="#6f37f4"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="66" y1="19" x2="90" y2="85" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3327ab"/><stop offset=".5" stop-color="#6338ee"/><stop offset="1" stop-color="#b168ff"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="45" y1="74" x2="76" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3659ff"/><stop offset=".41" stop-color="#078eff"/><stop offset="1" stop-color="#83dcff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#violet)" d="M64 22C69 13 79 12 82 23L97 78Q98 84 92 84H83Q78 84 76 78L64 37Z"/>
+  <path fill="url(#crease)" d="M26 24C29 16 35 13 41 18C43 20 44 23 45 25L57 61L49 77C46 82 36 84 33 74L23 40Z"/>
+  <path fill="url(#sky)" d="M4 77L26 24C29 16 35 13 41 18C43 20 44 23 45 25L48 34C44 28 42 33 39 40L23 78Q21 84 15 84H9Q1 84 4 77Z"/>
+  <path fill="url(#fold)" d="M32 70C35 75 38 70 41 64L64 22C69 13 79 12 82 23L85 34C82 29 79 31 76 37L55 75C51 82 47 85 41 84C36 83 34 78 32 70Z"/>
+</svg>

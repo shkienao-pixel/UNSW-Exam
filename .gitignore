@@ -49,3 +49,4 @@ backend/=*
 # Node / Next.js (root-level catch)
 node_modules/
 .next/
+/.work/

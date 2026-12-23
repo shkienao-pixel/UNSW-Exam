@@ -1,213 +1,60 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { it, expect } from 'vitest'
+import { artifacts, courses, scopeSets, courseContent } from '@/lib/http/courses'
+import { mockHttp } from './http'
+const { reply, called } = mockHttp()
 
-// Mock must be declared before importing the module under test (Vitest hoists vi.mock)
-vi.mock('@/lib/api', () => ({
-  api: {
-    courses: {
-      get: vi.fn(),
-      list: vi.fn(),
-    },
-    artifacts: {
-      list: vi.fn(),
-    },
-    scopeSets: {
-      list: vi.fn(),
-    },
-  },
-}))
-
-import { fetchCourse, fetchCourseList, fetchCourseContext } from '@/services/courses'
-import { api } from '@/lib/api'
-
-const mockCourse = {
-  id: 'c1',
-  code: 'COMP3311',
-  name: 'Database Systems',
-  exam_date: null,
-  created_at: '2025-01-01T00:00:00Z',
-}
-const mockCourse2 = {
-  id: 'c2',
-  code: 'COMP2521',
-  name: 'Data Structures',
-  exam_date: '2025-06-15',
-  created_at: '2025-01-01T00:00:00Z',
-}
-const mockArtifact = {
-  id: 1,
-  course_id: 'c1',
-  file_name: 'lecture1.pdf',
-  storage_url: 'https://storage.example.com/l1.pdf',
-  status: 'approved',
-  doc_type: 'lecture',
-  week: 1,
-  uploaded_by: 'user1',
-  created_at: '2025-01-01T00:00:00Z',
-}
-const mockScopeSet = {
-  id: 1,
-  course_id: 'c1',
-  name: 'All',
-  artifact_ids: [1],
-}
-
-// ─────────────────────────────────────────────────────────────
-// fetchCourse
-// ─────────────────────────────────────────────────────────────
-describe('fetchCourse', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('returns the course returned by api', async () => {
-    vi.mocked(api.courses.get).mockResolvedValue(mockCourse)
-    const result = await fetchCourse('c1')
-    expect(result).toEqual(mockCourse)
-    expect(api.courses.get).toHaveBeenCalledOnce()
-    expect(api.courses.get).toHaveBeenCalledWith('c1')
-  })
-
-  it('passes the courseId argument verbatim', async () => {
-    vi.mocked(api.courses.get).mockResolvedValue(mockCourse2)
-    await fetchCourse('abc-uuid-123')
-    expect(api.courses.get).toHaveBeenCalledWith('abc-uuid-123')
-  })
-
-  it('propagates api network error', async () => {
-    vi.mocked(api.courses.get).mockRejectedValue(new Error('Network error'))
-    await expect(fetchCourse('c1')).rejects.toThrow('Network error')
-  })
-
-  it('propagates 404 api error', async () => {
-    const err = Object.assign(new Error('Not found'), { status: 404 })
-    vi.mocked(api.courses.get).mockRejectedValue(err)
-    await expect(fetchCourse('nonexistent')).rejects.toThrow('Not found')
-  })
+it.each([
+  ['/courses', courses.list],
+  ['/courses/a', () => courses.get('a')],
+  ['/courses/a/artifacts', () => artifacts.list('a')],
+  ['/courses/a/artifacts?status=pending', () => artifacts.own('a', 'pending')],
+  ['/courses/a/artifacts?status=rejected', () => artifacts.own('a', 'rejected')],
+  ['/courses/a/scope-sets', () => scopeSets.list('a')],
+  ['/courses/a/course-content/summary/status', () => courseContent.status('a', 'summary')],
+  ['/courses/a/course-content/outline/status', () => courseContent.status('a', 'outline')],
+] as const)('reads from %s without inventing fields', async (path, load) => {
+  reply({ received: 1 })
+  expect(await load()).toEqual({ received: 1 })
+  called(path)
 })
-
-// ─────────────────────────────────────────────────────────────
-// fetchCourseList
-// ─────────────────────────────────────────────────────────────
-describe('fetchCourseList', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('returns all courses', async () => {
-    vi.mocked(api.courses.list).mockResolvedValue([mockCourse, mockCourse2])
-    const result = await fetchCourseList()
-    expect(result).toHaveLength(2)
-    expect(result[0].code).toBe('COMP3311')
-    expect(result[1].code).toBe('COMP2521')
-  })
-
-  it('returns empty array when no courses exist', async () => {
-    vi.mocked(api.courses.list).mockResolvedValue([])
-    const result = await fetchCourseList()
-    expect(result).toEqual([])
-    expect(result).toHaveLength(0)
-  })
-
-  it('calls api.courses.list with no arguments', async () => {
-    vi.mocked(api.courses.list).mockResolvedValue([])
-    await fetchCourseList()
-    expect(api.courses.list).toHaveBeenCalledOnce()
-    expect(api.courses.list).toHaveBeenCalledWith()
-  })
-
-  it('propagates 401 unauthorized error', async () => {
-    vi.mocked(api.courses.list).mockRejectedValue(new Error('Unauthorized'))
-    await expect(fetchCourseList()).rejects.toThrow('Unauthorized')
-  })
-
-  it('propagates generic api error', async () => {
-    vi.mocked(api.courses.list).mockRejectedValue(new Error('Internal server error'))
-    await expect(fetchCourseList()).rejects.toThrow('Internal server error')
-  })
+it.each([401, 403, 404, 500])('status %d is an error, never an empty course list', async (status) => {
+  reply({ detail: 'Unavailable' }, status)
+  await expect(courses.list()).rejects.toMatchObject({ status, code: 'HTTP_' + status })
+  called('/courses')
 })
-
-// ─────────────────────────────────────────────────────────────
-// fetchCourseContext
-// ─────────────────────────────────────────────────────────────
-describe('fetchCourseContext', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('returns both artifacts and scopeSets when both apis succeed', async () => {
-    vi.mocked(api.artifacts.list).mockResolvedValue([mockArtifact])
-    vi.mocked(api.scopeSets.list).mockResolvedValue([mockScopeSet])
-
-    const result = await fetchCourseContext('c1')
-
-    expect(result.artifacts).toHaveLength(1)
-    expect(result.artifacts[0]).toEqual(mockArtifact)
-    expect(result.scopeSets).toHaveLength(1)
-    expect(result.scopeSets[0]).toEqual(mockScopeSet)
-  })
-
-  it('returns empty artifacts when artifacts api fails', async () => {
-    vi.mocked(api.artifacts.list).mockRejectedValue(new Error('Network error'))
-    vi.mocked(api.scopeSets.list).mockResolvedValue([mockScopeSet])
-
-    const result = await fetchCourseContext('c1')
-
-    expect(result.artifacts).toEqual([])
-    expect(result.scopeSets).toHaveLength(1)
-  })
-
-  it('returns empty scopeSets when scopeSets api fails', async () => {
-    vi.mocked(api.artifacts.list).mockResolvedValue([mockArtifact])
-    vi.mocked(api.scopeSets.list).mockRejectedValue(new Error('Timeout'))
-
-    const result = await fetchCourseContext('c1')
-
-    expect(result.artifacts).toHaveLength(1)
-    expect(result.scopeSets).toEqual([])
-  })
-
-  it('returns empty arrays when both apis fail (graceful degradation)', async () => {
-    vi.mocked(api.artifacts.list).mockRejectedValue(new Error('Service unavailable'))
-    vi.mocked(api.scopeSets.list).mockRejectedValue(new Error('Service unavailable'))
-
-    const result = await fetchCourseContext('c1')
-
-    expect(result.artifacts).toEqual([])
-    expect(result.scopeSets).toEqual([])
-  })
-
-  it('passes courseId to both apis', async () => {
-    vi.mocked(api.artifacts.list).mockResolvedValue([])
-    vi.mocked(api.scopeSets.list).mockResolvedValue([])
-
-    await fetchCourseContext('course-uuid-456')
-
-    expect(api.artifacts.list).toHaveBeenCalledWith('course-uuid-456')
-    expect(api.scopeSets.list).toHaveBeenCalledWith('course-uuid-456')
-  })
-
-  it('calls both apis in parallel (both called exactly once)', async () => {
-    vi.mocked(api.artifacts.list).mockResolvedValue([])
-    vi.mocked(api.scopeSets.list).mockResolvedValue([])
-
-    await fetchCourseContext('c1')
-
-    expect(api.artifacts.list).toHaveBeenCalledOnce()
-    expect(api.scopeSets.list).toHaveBeenCalledOnce()
-  })
-
-  it('returns empty arrays for a course with no data', async () => {
-    vi.mocked(api.artifacts.list).mockResolvedValue([])
-    vi.mocked(api.scopeSets.list).mockResolvedValue([])
-
-    const result = await fetchCourseContext('empty-course')
-
-    expect(result).toEqual({ artifacts: [], scopeSets: [] })
-  })
-
-  it('returns multiple artifacts and scopeSets correctly', async () => {
-    const artifacts = [mockArtifact, { ...mockArtifact, id: 2, file_name: 'lecture2.pdf' }]
-    const scopeSets = [mockScopeSet, { ...mockScopeSet, id: 2, name: 'Week 1-5' }]
-    vi.mocked(api.artifacts.list).mockResolvedValue(artifacts)
-    vi.mocked(api.scopeSets.list).mockResolvedValue(scopeSets)
-
-    const result = await fetchCourseContext('c1')
-
-    expect(result.artifacts).toHaveLength(2)
-    expect(result.scopeSets).toHaveLength(2)
-  })
+it('keeps a failed file request distinct from an empty group list', async () => {
+  reply({ detail: 'Files offline' }, 503)
+  reply([])
+  await expect(artifacts.list('a')).rejects.toMatchObject({ status: 503 })
+  expect(await scopeSets.list('a')).toEqual([])
+})
+it('uploads multipart files without setting a manual boundary', async () => {
+  reply({ id: 14 })
+  const file = new File(['%PDF-1.7'], 'lecture.pdf', { type: 'application/pdf' })
+  expect(await artifacts.upload('a', file, 'revision')).toEqual({ id: 14 })
+  const init = called('/courses/a/artifacts', 'POST')
+  const data = init?.body as FormData
+  expect(new Headers(init?.headers).has('Content-Type')).toBe(false)
+  expect(data.get('doc_type')).toBe('revision')
+  expect((data.get('file') as File).name).toBe('lecture.pdf')
+})
+it.each([
+  ['scope-sets', 'POST', { name: '中期' }, () => scopeSets.create('a', '中期')],
+  ['scope-sets/2', 'PATCH', { name: '期末' }, () => scopeSets.rename('a', 2, '期末')],
+  ['scope-sets/2/items', 'PUT', { artifact_ids: [9, 5] }, () => scopeSets.updateItems('a', 2, [9, 5])],
+  ['scope-sets/2/items', 'PUT', { artifact_ids: [] }, () => scopeSets.updateItems('a', 2, [])],
+  ['scope-sets/2', 'DELETE', undefined, () => scopeSets.delete('a', 2)],
+  [
+    'artifacts/1/doc-type',
+    'PATCH',
+    { doc_type: 'lecture' },
+    () => artifacts.updateDocType('a', 1, 'lecture'),
+  ],
+  ['artifacts/1/unlock', 'POST', undefined, () => artifacts.unlock('a', 1)],
+  ['artifacts/unlock-all', 'POST', undefined, () => artifacts.unlockAll('a')],
+  ['course-content/outline/unlock', 'POST', undefined, () => courseContent.unlock('a', 'outline')],
+] as const)('scopes changes to %s with %s', async (suffix, method, body, submit) => {
+  reply({ ok: true })
+  expect(await submit()).toEqual({ ok: true })
+  called('/courses/a/' + suffix, method, body)
 })

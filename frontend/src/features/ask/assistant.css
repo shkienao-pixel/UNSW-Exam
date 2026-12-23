@@ -1,0 +1,349 @@
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+.thread > * {
+  flex: none;
+  width: 100%;
+}
+.ask-empty {
+  margin: auto;
+  text-align: center;
+  padding: 36px 10px;
+  color: var(--muted);
+}
+.ask-empty > span {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 18px;
+  width: 56px;
+  height: 56px;
+  border-radius: 19px;
+  background: linear-gradient(120deg, var(--blue-soft), var(--violet-soft));
+  color: var(--blue);
+}
+.ask-empty h3 {
+  font-size: 24px;
+  line-height: 1.3;
+  color: var(--ink);
+  letter-spacing: -0.04em;
+  margin-bottom: 9px;
+}
+.ask-user {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: end;
+}
+.ask-user p {
+  max-width: 88%;
+  background: var(--blue-soft);
+  padding: 11px 16px;
+  border-radius: 20px 20px 5px 20px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.ask-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ask-reply > header {
+  font-size: 14px;
+  color: var(--blue);
+}
+.ask-reply > header .tool {
+  width: 30px;
+  height: 30px;
+}
+.ask-reply > header [aria-expanded='false'] svg {
+  transform: rotate(180deg);
+}
+.ask-reply > .action-link {
+  align-self: start;
+}
+.ask-reply .readable,
+.stream-text {
+  font-size: 15px;
+  line-height: 1.75;
+}
+.stream-text {
+  white-space: pre-wrap;
+}
+.ask-sources {
+  border-top: var(--hairline);
+  display: grid;
+  gap: 3px;
+  padding-top: 10px;
+}
+.ask-sources a {
+  justify-content: start;
+  text-align: start;
+}
+.ask-sources a svg {
+  flex: none;
+}
+.ask-preview {
+  display: inline-flex;
+  border-radius: 14px;
+  overflow: hidden;
+  text-align: left;
+  max-width: 75%;
+  max-height: 200px;
+  cursor: zoom-in;
+}
+.ask-preview img,
+.image-full {
+  max-height: inherit;
+  object-fit: contain;
+}
+.ask-compose {
+  margin: 0 auto;
+  padding: 10px 18px 12px;
+  max-width: 860px;
+  width: 100%;
+}
+.ask-compose > .fine {
+  text-align: center;
+  font-size: 12px;
+  margin-top: 9px;
+}
+.ask-chips {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 3px 0 11px;
+}
+.ask-chips button {
+  flex: 0 0 auto;
+  border: var(--divider);
+  min-height: 32px;
+  border-radius: 99px;
+  padding: 6px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ask-chips button:hover {
+  background: var(--surface);
+}
+.ask-chips button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--blue-soft);
+  border-color: transparent;
+  font-weight: 550;
+}
+.ask-empty p {
+  max-width: 31ch;
+  margin-inline: auto;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.ask-file {
+  padding: 0 5px 8px;
+}
+.ask-file .fine {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask-file .ask-preview {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+}
+.ask-field {
+  display: flex;
+  align-items: end;
+  gap: 5px;
+  background: var(--surface);
+  border-radius: 24px;
+  padding: 7px;
+  border: 1px solid transparent;
+}
+.ask-field:focus-within {
+  border-color: var(--focus);
+}
+.ask-field textarea {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+  padding-block: 7px;
+  resize: none;
+  outline: none;
+}
+.ask-field .send {
+  color: white;
+  background: var(--action);
+}
+.ask-field .send:hover {
+  background: var(--action-hover);
+}
+.ask-field .send.stop {
+  color: var(--paper);
+  background: var(--ink);
+}
+.ask-reply pre .hljs-keyword,
+.ask-reply pre .hljs-literal {
+  color: var(--violet);
+}
+.ask-reply pre .hljs-string,
+.ask-reply pre .hljs-meta {
+  color: var(--green);
+}
+.ask-reply pre .hljs-number,
+.ask-reply pre .hljs-title {
+  color: var(--blue);
+}
+.ask-reply pre .hljs-comment {
+  color: var(--muted);
+}
+@media (max-width: 540px) {
+  .ask-compose {
+    padding-inline: 12px;
+  }
+  .ask-chips button {
+    padding: 6px 10px;
+  }
+  .thread {
+    gap: 20px;
+  }
+}
+
+.ask-options {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0 10px;
+}
+.ask-options .ask-chips {
+  min-width: 0;
+  padding: 2px 0;
+  scroll-padding-inline: 3px;
+  overscroll-behavior-x: contain;
+}
+.source-trigger {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  background: var(--surface);
+  border-radius: 99px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 34px;
+  max-width: 45%;
+  color: var(--muted);
+}
+.source-trigger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.source-trigger[data-active='true'],
+.source-trigger:hover {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.source-trigger svg {
+  flex: none;
+}
+.ask-chips button:focus-visible {
+  outline-offset: -2px;
+}
+
+.ask-options .ask-chips:not([data-at-end='true']) {
+  mask-image: linear-gradient(to right, #000 calc(100% - 19px), transparent);
+}
+.ask-chips {
+  scroll-snap-type: x proximity;
+}
+.ask-chips button {
+  scroll-snap-align: start;
+}
+
+.ask-staged {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-inline: 5px;
+  font-size: 13px;
+  color: var(--muted);
+  gap: 0 6px;
+  margin-bottom: 3px;
+}
+.ask-staged button {
+  min-height: 36px;
+  font-size: inherit;
+}
+
+.ask-document {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-radius: 13px;
+  margin: 8px 14px 0;
+  padding: 2px 12px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.ask-document span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.ask-document button {
+  min-height: 38px;
+  font-size: inherit;
+}
+.ask-document button:disabled {
+  opacity: 0.55;
+}
+
+.file-exercise {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-height: 36px;
+  border-radius: 99px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 560;
+  font-size: 13px;
+  padding: 6px 12px;
+  transition: transform 0.22s var(--ease);
+}
+.file-exercise:active {
+  transform: scale(0.96);
+}
+.file-exercise:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 350px) {
+  .file-exercise {
+    padding-inline: 9px;
+  }
+  .thread {
+    gap: 14px;
+  }
+  .ask-reply {
+    gap: 8px;
+  }
+  .ask-reply .readable,
+  .stream-text {
+    line-height: 1.6;
+  }
+}

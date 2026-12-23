@@ -1,0 +1,8 @@
+# Start with an allowlist. Never send the operator file, uploads, caches or tests.
+**
+!requirements.txt
+!app/
+!app/**
+**/__pycache__
+**/*.pyc
+**/.env*

@@ -1,7 +1,10 @@
 from __future__ import annotations
+
 import logging
 import re
+
 from supabase import Client
+
 from .dense_retriever import ChunkHit
 
 logger = logging.getLogger(__name__)
@@ -23,16 +26,26 @@ def sparse_retrieve(
     artifact_ids: list[int] | None = None,
 ) -> list[ChunkHit]:
     """Search via PostgreSQL FTS. Falls back gracefully on any error."""
+    if artifact_ids == [] or top_k <= 0:
+        return []
     tsquery = _build_tsquery(query)
     if not tsquery:
         return []
     try:
-        rows = supabase.rpc("search_chunks_fts", {
-            "p_course_id": course_id,
-            "p_tsquery": tsquery,
-            "p_top_k": top_k,
-            "p_artifact_ids": artifact_ids or [],
-        }).execute().data or []
+        rows = (
+            supabase.rpc(
+                "search_chunks_fts",
+                {
+                    "p_course_id": course_id,
+                    "p_tsquery": tsquery,
+                    "p_top_k": top_k,
+                    "p_artifact_ids": artifact_ids or [],
+                },
+            )
+            .execute()
+            .data
+            or []
+        )
     except Exception:
         try:
             q = (
@@ -48,7 +61,7 @@ def sparse_retrieve(
             for r in rows:
                 r["ts_rank"] = 0.5
         except Exception as exc2:
-            logger.warning("Sparse retrieval failed %s: %s", course_id, exc2)
+            logger.warning("Sparse retrieval failed %s (%s)", course_id, type(exc2).__name__)
             return []
     return [
         ChunkHit(
@@ -59,5 +72,5 @@ def sparse_retrieve(
             score=float(r.get("ts_rank", 0.5)),
         )
         for r in rows
-        if not artifact_ids or r.get("artifact_id") in artifact_ids
+        if artifact_ids is None or int(r["artifact_id"]) in artifact_ids
     ]

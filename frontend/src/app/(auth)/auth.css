@@ -1,0 +1,99 @@
+.auth-frame {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background:
+    radial-gradient(ellipse at 45% 16%, light-dark(#e0efff, #132540), transparent 55%), var(--canvas);
+}
+.auth-frame > header {
+  width: min(100%, 1180px);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(18px + var(--safe-t)) 24px 18px;
+}
+.auth-frame > main {
+  display: grid;
+  place-items: center;
+  padding: 32px 18px max(8vh, var(--safe-b));
+  min-width: 0;
+}
+.auth-panel {
+  max-width: 450px;
+  width: 100%;
+  padding: clamp(26px, 4vw, 44px);
+  background: var(--glass);
+  border: 1px solid light-dark(#fff, #ffffff14);
+  border-radius: 32px;
+  box-shadow: 0 20px 75px #173c7210;
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+  animation: pop-in 0.38s var(--ease);
+}
+.auth-panel p {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.auth-panel > svg {
+  color: var(--blue);
+}
+.auth-panel h1 {
+  font: 680 clamp(25px, 3vw, 32px) / 1.2 var(--display);
+  letter-spacing: -0.05em;
+}
+.auth-panel form {
+  gap: 17px;
+}
+.auth-panel .control {
+  min-height: 48px;
+  font-size: 16px;
+}
+.auth-panel .pass-field {
+  position: relative;
+}
+.auth-panel .pass-field .control {
+  padding-right: 50px;
+}
+.auth-panel .tool {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  translate: 0 -50%;
+}
+.auth-panel .auth-forgot {
+  align-self: flex-end;
+  margin-top: -12px;
+}
+.auth-panel footer {
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+.auth-panel .otp-field {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(20px, 5vw, 26px);
+  font-weight: 550;
+  letter-spacing: 0.35em;
+  text-align: center;
+  padding: 14px 6px 14px 14px;
+}
+@media (max-width: 500px) {
+  .auth-panel {
+    padding: 18px 8px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .auth-frame > main {
+    align-items: start;
+    padding-top: clamp(24px, 6vh, 50px);
+  }
+  .auth-frame {
+    background: var(--paper);
+  }
+  .auth-frame header {
+    padding-inline: 20px;
+  }
+}

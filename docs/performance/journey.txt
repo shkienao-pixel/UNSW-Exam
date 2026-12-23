@@ -1,0 +1,138 @@
+Exam Master · 2026-12-23 UTC · fc8e404 · local test excerpts
+Tests used synthetic materials and in-memory or isolated data.
+No production accounts, charges, email delivery or live model generations.
+
+bash scripts/verify.sh --nginx
+No broken requirements found.
+All checks passed!
+162 files already formatted
+609 passed, 5 warnings in 17.54s
+123 paths, 142 operations. API references match.
+ℹ pass 48
+ℹ fail 0
+Tests  160 passed (160)
+ℹ pass 15
+ℹ fail 0
+188 passed (2.2m)
+188 passed (2.4m)
+Inspected 152 screens. Findings 0
+Student journey desktop zh Asia/Shanghai · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+Student journey phone zh America/Los_Angeles · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+Student journey small en Australia/Sydney · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+Student journey tablet en America/New_York · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+PASS · populated 037 upgrade and repeat, 28 nonempty legacy tables, 35 rows, old rights and ledger preserved
+PostgreSQL 170012 · 56 migrations applied
+PASS · sessions, guest permissions, duplicate enrollment
+PASS · private file links require access, expire, renew without charge and replace legacy links
+PASS · files, groups, unlocks and one-time content charges
+PASS · private review counts, practice deduplication and mastery
+PASS · paper access, lost-receipt recovery, isolated wrong answers
+PASS · course notebook ownership and page isolation
+PASS · concurrent requests, worker claim, selected sources, one charge and saved output
+PASS · classroom prepayment, failure and a single refund
+PASS · sign-up, delayed invite consumption, OTP, refresh and single welcome grant
+PASS · browser login and enrollment
+PASS · browser flashcard mistake, notebook save, reload and page switch
+PASS · daily plan stays checked after reload and clearing it persists too
+PASS · browser paper, grading and ledger
+PASS · student feedback, eight administration modules and sign-out
+PASS · browser historical answer pairs, options and feedback without duplicate charges
+PASS · persisted exam, flashcard, notebook, balance and individual ledger entries
+PASS · private bucket, note isolation, token-free document, linked answer and authorised crop refresh
+PASS · local Stripe SDK verification, unpaid and mismatched orders, concurrency and reconciliation
+PASS · simultaneous provider changes, encrypted storage, cache refresh and deletion
+PASS · isolated account removal, stale profile checks and session invalidation
+PASS · local recovery message, rejected reused password, scoped update and new sign-in
+PASS · local TLS, Nginx, 50 MiB multipart upload and exact one-byte excess
+All requested checks passed.
+
+Separate frontend checkout · pnpm install --offline --frozen-lockfile, checks and preview build
+Lockfile is up to date, resolution step is skipped
+Tests  160 passed (160)
+ℹ pass 15
+ℹ fail 0
+✓ Compiled successfully in 3.2s
+
+Same app sources · unpacked in a new folder without installed dependencies · cached packages only
+Tests  160 passed (160)
+ℹ pass 15
+ℹ fail 0
+Unpacked source · offline install without node_modules · types, unit tests and preview build passed · PDF worker matches 6.5.438
+
+Image Q&A refresh without preloading the credits page · desktop and phone × 3 runs each, Chromium and WebKit
+6 passed (9.2s)
+6 passed (7.4s)
+
+Cross-course library · external browser preview · Next.js static scripts and styles only · Chromium 148
+390 library 208 KiB 20 chunks, 0 note requests
+390 read PDF only 208 KiB 20 chunks, 0 note requests
+390 first edit 666 KiB 29 chunks, 2 note requests
+New bundles on first edit: 9
+390 open again 666 KiB 29 chunks, 4 note requests
+1440 library 208 KiB 20 chunks, 0 note requests
+1440 read PDF only 208 KiB 20 chunks, 0 note requests
+1440 first edit 666 KiB 29 chunks, 2 note requests
+New bundles on first edit: 9
+1440 open again 666 KiB 29 chunks, 4 note requests
+
+Two-page PDF · local preview · Chromium 148
+Real PDF · 390 library · 208 KiB app · 0 KiB worker · 0 worker requests · 0 notes · 0 file requests
+Real PDF · 390 file · 365 KiB app · 388 KiB worker · 1 worker requests · 0 notes · 1 file requests
+Real PDF · 390 page 2 · 365 KiB app · 388 KiB worker · 1 worker requests · 0 notes · 1 file requests
+Real PDF · 390 notebook · 822 KiB app · 388 KiB worker · 1 worker requests · 2 notes · 1 file requests
+Real PDF · 1440 library · 208 KiB app · 0 KiB worker · 0 worker requests · 0 notes · 0 file requests
+Real PDF · 1440 file · 365 KiB app · 388 KiB worker · 1 worker requests · 0 notes · 1 file requests
+Real PDF · 1440 page 2 · 365 KiB app · 388 KiB worker · 1 worker requests · 0 notes · 1 file requests
+Real PDF · 1440 notebook · 822 KiB app · 388 KiB worker · 1 worker requests · 2 notes · 1 file requests
+
+Same PDF in both versions · WebKit and Chromium checks on the updated preview
+iPhone viewport simulation (WebKit 26.4) · before · 350 × 540 · 16783 bytes · sha256=da6e5ef6b1efa0a8d923a4b16d76e029d9a3e2addeb9ac5a81449865ea16a18d
+iPhone viewport simulation (WebKit 26.4) · after · 342 × 442 · 16783 bytes · sha256=da6e5ef6b1efa0a8d923a4b16d76e029d9a3e2addeb9ac5a81449865ea16a18d
+Page 2 visible after notes and reopening
+webkit-390 PDF verified · page 2 paint · zoom · notebook · reload · page input · no extra file requests
+chromium-1440 PDF verified · page 2 paint · zoom · notebook · reload · page input · no extra file requests
+chromium-320 PDF verified · page 2 paint · zoom · notebook · reload · page input · no extra file requests
+webkit-820 PDF verified · page 2 paint · zoom · notebook · reload · page input · no extra file requests
+
+Private document expiry, renewal, navigation and external fallback · WebKit, Chromium
+6 passed (4.2s)
+6 passed (2.6s)
+
+Network disconnected after the two-page file had loaded · temporary browser contexts
+webkit 390 loaded lab · offline page 2 and zoom · offline reopen failed visibly · online retry resumed page 2 · 0 writes
+chromium 320 loaded lab · offline page 2 and zoom · offline reopen failed visibly · online retry resumed page 2 · 0 writes
+chromium 1440 loaded lab · offline page 2 and zoom · offline reopen failed visibly · online retry resumed page 2 · 0 writes
+
+320 × 710 · bilingual task and file link before scrolling
+zh · first task top 690 -> 363 px, first link 736 -> 422 px, translations loaded 0 -> 2
+en · first task top 730 -> 363 px, first link 776 -> 422 px, translations loaded 0 -> 2
+
+Separate replay with screenshots · node preview/journey.mjs --evidence
+Student journey desktop zh Asia/Shanghai · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+Student journey phone zh America/Los_Angeles · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+Student journey small en Australia/Sydney · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+Student journey tablet en America/New_York · 19 screens · 2 courses, 2/2 tasks, no pending mistakes · 2780 → 2410
+
+Walkthrough · standalone HTML
+Journey report · 76 screens · 3803789 bytes
+chromium 1440 offline report OK
+chromium 820 offline report OK
+chromium 390 offline report OK
+chromium 320 offline report OK
+webkit 1440 offline report OK
+webkit 820 offline report OK
+webkit 390 offline report OK
+webkit 320 offline report OK
+
+Site gallery · desktop and mobile
+Inspected 76 screens. Findings 0
+
+Site gallery · directory and standalone HTML
+chromium 5 viewports, 76 images verified
+webkit 5 viewports, 76 images verified
+chromium 5 viewports, 76 images verified
+webkit 5 viewports, 76 images verified
+
+Gallery links · local app on 127.0.0.1
+chromium 1440 verified 38 gallery destinations across 18 unique previews
+webkit 390 verified 38 gallery destinations across 18 unique previews

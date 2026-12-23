@@ -1,3 +1,5 @@
-from .multi_retriever import multi_retrieve, RetrievalConfig
+"""Public course search API."""
 
-__all__ = ["multi_retrieve", "RetrievalConfig"]
+from .multi_retriever import RetrievalConfig, multi_retrieve, search_chunks
+
+__all__ = ["multi_retrieve", "RetrievalConfig", "search_chunks"]

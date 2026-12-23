@@ -15,7 +15,15 @@
 
 # next.js
 /.next/
+/.next-preview/
+/.next-inspection/
+/tsconfig.inspection.json
+/tsconfig.preview.json
 /out/
+
+# PDF.js assets copied locally from the pinned package
+/public/pdfjs/
+!/preview/fixtures/sobel-lab.pdf
 
 # production
 /build
@@ -32,6 +40,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!/.env.example
+/server-providers.yml
 
 # vercel
 .vercel
@@ -39,3 +49,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/test-results/
+/playwright-report/

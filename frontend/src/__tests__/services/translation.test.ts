@@ -1,84 +1,40 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { it, expect } from 'vitest'
+import { translateTexts } from '@/lib/http/generation'
+import { mockHttp } from './http'
+const { reply, called, fetcher } = mockHttp()
 
-vi.mock('@/lib/api', () => ({
-  api: {
-    generate: {
-      translate: vi.fn(),
-    },
-  },
-}))
-
-import { translateTexts } from '@/services/translation'
-import { api } from '@/lib/api'
-
-describe('translateTexts', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('returns translations array from api response', async () => {
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: ['你好', '世界'] })
-    const result = await translateTexts('c1', ['Hello', 'World'])
-    expect(result).toEqual(['你好', '世界'])
-  })
-
-  it('defaults targetLang to zh when not specified', async () => {
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: ['你好'] })
-    await translateTexts('c1', ['Hello'])
-    expect(api.generate.translate).toHaveBeenCalledWith('c1', ['Hello'], 'zh')
-  })
-
-  it('passes explicit targetLang=en', async () => {
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: ['Hello'] })
-    await translateTexts('c1', ['你好'], 'en')
-    expect(api.generate.translate).toHaveBeenCalledWith('c1', ['你好'], 'en')
-  })
-
-  it('passes explicit targetLang=zh', async () => {
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: ['你好'] })
-    await translateTexts('c1', ['Hello'], 'zh')
-    expect(api.generate.translate).toHaveBeenCalledWith('c1', ['Hello'], 'zh')
-  })
-
-  it('returns empty array when input is empty', async () => {
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: [] })
-    const result = await translateTexts('c1', [])
-    expect(result).toEqual([])
-    expect(result).toHaveLength(0)
-  })
-
-  it('passes courseId correctly', async () => {
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: [] })
-    await translateTexts('course-abc-123', ['text'])
-    expect(api.generate.translate).toHaveBeenCalledWith('course-abc-123', ['text'], 'zh')
-  })
-
-  it('calls api.generate.translate exactly once', async () => {
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: ['x'] })
-    await translateTexts('c1', ['input'])
-    expect(api.generate.translate).toHaveBeenCalledOnce()
-  })
-
-  it('returns multiple translations preserving order', async () => {
-    const input = ['first', 'second', 'third']
-    const output = ['第一', '第二', '第三']
-    vi.mocked(api.generate.translate).mockResolvedValue({ translations: output })
-    const result = await translateTexts('c1', input)
-    expect(result[0]).toBe('第一')
-    expect(result[1]).toBe('第二')
-    expect(result[2]).toBe('第三')
-  })
-
-  it('propagates network error', async () => {
-    vi.mocked(api.generate.translate).mockRejectedValue(new Error('Network error'))
-    await expect(translateTexts('c1', ['hello'])).rejects.toThrow('Network error')
-  })
-
-  it('propagates api 500 error', async () => {
-    vi.mocked(api.generate.translate).mockRejectedValue(new Error('Internal server error'))
-    await expect(translateTexts('c1', ['hello'])).rejects.toThrow('Internal server error')
-  })
-
-  it('propagates 401 unauthorized error', async () => {
-    vi.mocked(api.generate.translate).mockRejectedValue(new Error('Unauthorized'))
-    await expect(translateTexts('c1', ['hello'])).rejects.toThrow('Unauthorized')
-  })
+it('returns ordered translations with a Chinese default', async () => {
+  const texts = ['Hello', 'World']
+  reply({ translations: ['你好', '世界'] })
+  expect(await translateTexts('a', texts)).toEqual(['你好', '世界'])
+  called('/courses/a/generate/translate', 'POST', { texts, target_lang: 'zh' })
+})
+it('uses the requested target language and forwards cancellation', async () => {
+  const signal = new AbortController().signal
+  reply({ translations: ['Example'] })
+  expect(await translateTexts('a', ['样例'], 'en', signal)).toEqual(['Example'])
+  expect(
+    called('/courses/a/generate/translate', 'POST', { texts: ['样例'], target_lang: 'en' })?.signal,
+  ).toBe(signal)
+})
+it('does not send an empty batch', async () => {
+  expect(await translateTexts('a', [])).toEqual([])
+  expect(fetcher).not.toHaveBeenCalled()
+})
+it.each([
+  null,
+  {},
+  { translations: [] },
+  { translations: ['One'] },
+  { translations: ['One', 'Two', 'Extra'] },
+  { translations: ['One', 1] },
+  { translations: ['One', ' '] },
+])('rejects mismatched server data %#', async (body) => {
+  reply(body)
+  await expect(translateTexts('a', ['a', 'b'])).rejects.toMatchObject({ status: 502 })
+  called('/courses/a/generate/translate', 'POST')
+})
+it('preserves server errors for the retry button', async () => {
+  reply({ detail: 'TRANSLATION_UNAVAILABLE' }, 502)
+  await expect(translateTexts('a', ['test'])).rejects.toMatchObject({ status: 502 })
 })

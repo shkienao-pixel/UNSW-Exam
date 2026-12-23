@@ -1,10 +1,15 @@
 """Unified AI execution pipeline: ContextBuilder → Executor → OutputManager."""
+
 from __future__ import annotations
 
 import asyncio
 import logging
 
-from app.harness.protocols import ContextBuilderProtocol, ExecutorProtocol, OutputManagerProtocol
+from app.harness.protocols import (
+    ContextBuilderProtocol,
+    ExecutorProtocol,
+    OutputManagerProtocol,
+)
 from app.harness.types import GenerationRequest, GenerationResult
 
 logger = logging.getLogger(__name__)

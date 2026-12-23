@@ -1,0 +1,66 @@
+Exam Master · 2026-12-22 UTC · local test excerpts · application 491cb20
+No production accounts, charges, mail delivery or model generations.
+
+bash scripts/verify.sh --nginx
+No broken requirements found.
+All checks passed!
+162 files already formatted
+601 passed, 5 warnings in 22.01s
+120 paths, 139 operations. API references match.
+ℹ pass 48
+ℹ fail 0
+Tests  138 passed (138)
+ℹ pass 12
+ℹ fail 0
+164 passed (2.0m)
+164 passed (2.2m)
+Inspected 152 screens. Findings 0
+PASS · populated 037 upgrade and repeat, 28 nonempty legacy tables, 35 rows, old rights and ledger preserved
+PostgreSQL 170012 · 56 migrations applied
+PASS · sessions, guest permissions, duplicate enrollment
+PASS · private file links require access, expire, renew without charge and replace legacy links
+PASS · files, groups, unlocks and one-time content charges
+PASS · paper access, lost-receipt recovery, isolated wrong answers
+PASS · course notebook ownership and page isolation
+PASS · concurrent requests, worker claim, selected sources, one charge and saved output
+PASS · classroom prepayment, failure and a single refund
+PASS · sign-up, delayed invite consumption, OTP, refresh and single welcome grant
+PASS · browser login and enrollment
+PASS · browser flashcard mistake, notebook save, reload and page switch
+PASS · saved study plan, revisit and restore
+PASS · browser paper, grading and ledger
+PASS · student feedback, eight administration modules and sign-out
+PASS · browser historical answer pairs, options and feedback without duplicate charges
+PASS · persisted exam, flashcard, notebook, balance and individual ledger entries
+PASS · private bucket, note isolation, token-free document, linked answer and authorised crop refresh
+PASS · local Stripe SDK verification, unpaid and mismatched orders, concurrency and reconciliation
+PASS · simultaneous provider changes, encrypted storage, cache refresh and deletion
+PASS · isolated account removal, stale profile checks and session invalidation
+PASS · local recovery message, rejected reused password, scoped update and new sign-in
+PASS · local TLS, Nginx, 50 MiB multipart upload and exact one-byte excess
+All requested checks passed.
+
+Isolated frontend install from git archive · frozen lockfile, offline
+v24.24.0
+11.25.0
+Progress: resolved 379, reused 379, downloaded 0, added 379, done
+Tests  138 passed (138)
+ℹ pass 12
+ℹ fail 0
+Reproducible install, type check, unit tests and build passed.
+
+Local preview · desktop and mobile captures, plus English layouts (America/Los_Angeles)
+Inspected 76 screens. Findings 0
+Checked 40 English states, issues 0
+
+Offline gallery · directory
+chromium 5 viewports, 76 images verified
+webkit 5 viewports, 76 images verified
+
+Offline gallery · standalone HTML
+chromium 5 viewports, 76 images verified
+webkit 5 viewports, 76 images verified
+
+Local preview · gallery destinations, including outline and sample admin
+chromium 1440 verified 38 gallery destinations across 18 unique previews
+webkit 390 verified 38 gallery destinations across 18 unique previews

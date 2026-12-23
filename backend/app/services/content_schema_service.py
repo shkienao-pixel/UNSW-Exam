@@ -4,6 +4,7 @@ The "summary_v1" schema is a richly structured JSON format designed for
 exam-prep UI rendering:  exam weights, key terms, tips, formulas, etc.
 The LLM converts any raw input (markdown, notes, rough outline) into this schema.
 """
+
 from __future__ import annotations
 
 import json
@@ -50,6 +51,7 @@ Rules:
 
 # ── Main generation function ───────────────────────────────────────────────────
 
+
 def generate_schema_from_context(
     context: str,
     content_type: str,
@@ -83,14 +85,18 @@ def generate_schema_from_context(
         "Transform the above into the summary_v1 JSON schema. Output only the JSON object."
     )
 
-    logger.info("Calling %s to generate schema for content_type=%s (%d chars)",
-                model, content_type, len(context))
+    logger.info(
+        "Calling %s to generate schema for content_type=%s (%d chars)",
+        model,
+        content_type,
+        len(context),
+    )
 
     response = client.chat.completions.create(
         model=model,
         messages=[
             {"role": "system", "content": _SYSTEM_PROMPT},
-            {"role": "user",   "content": user_msg},
+            {"role": "user", "content": user_msg},
         ],
         response_format={"type": "json_object"},
         temperature=0.2,

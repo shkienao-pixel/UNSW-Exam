@@ -1,94 +1,129 @@
-"""Default context builder: scope filtering + doc_type routing + RAG retrieval."""
-from __future__ import annotations
+"""One material-selection and retrieval pass for each generation request."""
 
-import logging
+from __future__ import annotations
 
 from supabase import Client
 
+from app.core.exceptions import AppError, MissingStudyMaterial
+from app.harness.context_builders.materials import (
+    _fallback_extract,
+    _get_context,
+    _resolve_artifact_ids,
+)
 from app.harness.types import GenerationRequest, ResolvedContext
-from app.services.artifact_service import filter_accessible_artifact_ids, get_all_accessible_artifact_ids
-from app.services.course_service import get_scope_set
-from app.services.generate_service import _fallback_extract, _get_context_from_chunks, _resolve_artifact_ids
-from app.services.rag_service import get_artifact_ids_by_doc_type
+from app.services.artifact_service import (
+    filter_accessible_artifact_ids,
+    get_all_accessible_artifact_ids,
+)
+from app.services.course_files import list_artifacts
+from app.services.file_links import answer_sources, signed
+from app.services.retrieval import multi_retrieve, search_chunks
+from app.services.retrieval.catalog import (
+    get_artifact_ids_by_doc_type,
+    get_course_chunks_sampled,
+)
+from app.services.retrieval.multi_retriever import FLASHCARD_CONFIG, QUIZ_CONFIG
 
-logger = logging.getLogger(__name__)
 
-# doc_type routing 表：job_type → (priority_doc_types, fallback_doc_types)
-# 新增 job_type 只需在此处加一行，无需修改其他代码
-_DOC_TYPE_ROUTING: dict[str, tuple[list[str] | None, list[str] | None]] = {
-    "quiz":       (["past_exam"], None),
-    "flashcards": (["lecture"], ["tutorial"]),
-    "exam_mock":  (["past_exam"], None),
-    "ask":        (None, None),   # ask 由 context_mode 控制，走专属分支
-}
+def _summarize_hits(hits: list[dict]) -> tuple[str, list[dict]]:
+    sources = {}
+    parts = []
+    for hit in hits:
+        if not (text := hit.get("content", "").strip()):
+            continue
+        aid = hit["artifact_id"]
+        sources.setdefault(
+            aid,
+            {
+                "artifact_id": aid,
+                "file_name": hit.get("file_name") or "",
+                "storage_url": hit.get("storage_url") or "",
+            },
+        )
+        parts.append(text)
+    return "\n\n".join(parts), list(sources.values())
+
+
+def _ask(db: Client, request: GenerationRequest) -> ResolvedContext:
+    uid, cid = request.user_id, request.course_id
+    if request.artifact_ids is not None:
+        ids = filter_accessible_artifact_ids(db, uid, request.artifact_ids, course_id=cid)
+        # Explicit file questions cannot broaden their retrieval scope.
+        if len(ids) != 1 or ids != request.artifact_ids:
+            raise MissingStudyMaterial()
+    elif request.scope_set_id is not None:
+        ids = _resolve_artifact_ids(db, uid, cid, request.scope_set_id, None) or []
+    elif request.context_mode == "revision":
+        ids = filter_accessible_artifact_ids(
+            db, uid, get_artifact_ids_by_doc_type(db, cid, ["revision"])
+        )
+    else:
+        ids = get_all_accessible_artifact_ids(db, uid, cid)
+    # Keep legacy optional scopes, but never broaden an empty scope to the entire course.
+    if not ids:
+        return ResolvedContext([], "", [], [])
+    hits = search_chunks(db, cid, request.question, top_k=8, artifact_ids=ids)
+    hits = [hit for hit in hits if hit.get("artifact_id") in ids]
+    text, sources = _summarize_hits(hits)
+    if not text:
+        text, sources = _fallback_extract(db, uid, cid, ids, max_chars=60_000)
+    return ResolvedContext(ids, text, answer_sources(db, cid, ids, sources), hits)
+
+
+def _study(db: Client, request: GenerationRequest) -> ResolvedContext:
+    uid, cid = request.user_id, request.course_id
+    quiz = request.job_type == "quiz"
+    ids = _resolve_artifact_ids(
+        db,
+        uid,
+        cid,
+        request.scope_set_id,
+        request.artifact_ids,
+        priority_doc_types=["past_exam"] if quiz else ["lecture"],
+        fallback_doc_types=None if quiz else ["tutorial"],
+    )
+    # Automatic routing may use the approved course corpus. Only a paid or owned
+    # source can be downloaded, even if a file contributes to a generated quiz.
+    if ids is None:
+        ids = [a["id"] for a in list_artifacts(db, uid, cid)]
+    if not ids:
+        raise AppError("当前范围没有可用资料。")
+    hits = multi_retrieve(db, cid, QUIZ_CONFIG if quiz else FLASHCARD_CONFIG, ids)
+    text, sources = _summarize_hits(hits)
+    if not text:
+        if quiz:
+            text, sources = get_course_chunks_sampled(db, cid, ids, sample_n=15, fetch_limit=200)
+        else:
+            text, sources = _get_context(db, uid, cid, ids)
+    if not text.strip():
+        raise AppError("暂时没有可用内容，请等资料解析完成。")
+    linked = [s["artifact_id"] for s in sources if s.get("storage_url")]
+    if linked:
+        accessible = set(filter_accessible_artifact_ids(db, uid, linked))
+        sources = [
+            {
+                **s,
+                "storage_url": s.get("storage_url", "")
+                if s["artifact_id"] in accessible and not signed(s.get("storage_url"))
+                else "",
+            }
+            for s in sources
+        ]
+    return ResolvedContext(ids, text, sources, hits)
 
 
 class DefaultContextBuilder:
-    """统一的上下文构建器。
-
-    统一了两处独立的 artifact_id 解析逻辑：
-    - generate.py ask_question() 第 213–226 行的 inline 分支
-    - generate_service._resolve_artifact_ids() 的三路分支
-
-    对于 generate 系列（summary/quiz/outline/flashcards），直接复用
-    generate_service._resolve_artifact_ids + _get_context_from_chunks。
-
-    对于 ask，走专属 _resolve_ask_ids + search_chunks 路径。
-    """
-
     def build(self, db: Client, request: GenerationRequest) -> ResolvedContext:
         if request.job_type == "ask":
-            return self._build_ask_context(db, request)
-        return self._build_generate_context(db, request)
-
-    def _build_generate_context(self, db: Client, request: GenerationRequest) -> ResolvedContext:
-        priority, fallback = _DOC_TYPE_ROUTING.get(request.job_type, (None, None))
-        art_ids = _resolve_artifact_ids(
-            db,
-            request.user_id,
-            request.course_id,
-            request.scope_set_id,
-            request.artifact_ids,
-            priority_doc_types=priority,
-            fallback_doc_types=fallback,
-        )
-        ctx_text, sources = _get_context_from_chunks(db, request.course_id, art_ids)
-        if not ctx_text.strip():
-            logger.info("No indexed chunks found, trying fallback extract job_type=%s", request.job_type)
-            ctx_text, sources = _fallback_extract(db, request.user_id, request.course_id, art_ids)
-        return ResolvedContext(artifact_ids=art_ids, text=ctx_text, sources=sources, chunks=[])
-
-    def _build_ask_context(self, db: Client, request: GenerationRequest) -> ResolvedContext:
-        """把 generate.py ask_question() 第 213–226 行的 inline 分支迁移到此处。"""
-        art_ids = self._resolve_ask_ids(db, request)
-
-        from app.services.rag_service import search_chunks
-        chunks = search_chunks(db, request.course_id, request.question, top_k=8, artifact_ids=art_ids)
-
-        sources: list[dict] = []
-        if chunks:
-            seen: set[int] = set()
-            for c in chunks:
-                aid = c["artifact_id"]
-                if aid not in seen:
-                    seen.add(aid)
-                    sources.append({
-                        "artifact_id": aid,
-                        "file_name":   c.get("file_name", ""),
-                        "storage_url": c.get("storage_url", ""),
-                    })
-
-        return ResolvedContext(artifact_ids=art_ids, text="", sources=sources, chunks=chunks)
-
-    def _resolve_ask_ids(self, db: Client, request: GenerationRequest) -> list[int] | None:
-        if request.scope_set_id:
-            scope = get_scope_set(db, request.user_id, request.scope_set_id)
-            ids = scope.get("artifact_ids") or []
-            return filter_accessible_artifact_ids(db, request.user_id, ids) if ids else None
-        if request.context_mode == "revision":
-            revision_ids = get_artifact_ids_by_doc_type(db, request.course_id, ["revision"])
-            if not revision_ids:
-                logger.info("context_mode=revision but no revision files for course %s", request.course_id)
-            return filter_accessible_artifact_ids(db, request.user_id, revision_ids) if revision_ids else None
-        accessible = get_all_accessible_artifact_ids(db, request.user_id, request.course_id)
-        return accessible if accessible else None
+            context = _ask(db, request)
+            if (
+                request.require_context or request.artifact_ids is not None
+            ) and not context.text.strip():
+                raise MissingStudyMaterial()
+            return context
+        if request.job_type == "exam_mock":
+            # The mock generator reads structured paper questions, not document chunks.
+            return ResolvedContext([], "", [], [])
+        if request.job_type in ("quiz", "flashcards"):
+            return _study(db, request)
+        raise ValueError("Unsupported generation type")

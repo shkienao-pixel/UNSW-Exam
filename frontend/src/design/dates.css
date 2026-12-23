@@ -1,0 +1,159 @@
+.date-field {
+  min-width: 0;
+}
+.date-field-control {
+  display: flex;
+  align-items: center;
+  border: var(--hairline);
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 2px 4px;
+}
+.date-trigger {
+  display: flex;
+  gap: 11px;
+  font-size: 15px;
+  min-height: 42px;
+  text-align: left;
+  font-weight: 500;
+  padding: 7px 10px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  font-variant-numeric: tabular-nums;
+  border-radius: 11px;
+}
+.date-trigger:hover {
+  background: var(--hover);
+}
+.date-trigger svg,
+.date-zones .action-link {
+  color: var(--blue);
+}
+.date-trigger svg {
+  flex-shrink: 0;
+}
+.date-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.date-sheet .sheet-body {
+  display: block;
+  padding-top: 0;
+}
+.date-zones {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.date-zones .action-link {
+  padding: 8px;
+}
+.date-browse b {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+.date-cells {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  justify-items: center;
+}
+.date-cells > span {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 3px 0 6px;
+}
+.date-cells button {
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 510;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: min(100%, 39px);
+  position: relative;
+  transition:
+    transform 0.24s var(--ease),
+    background 0.18s var(--ease);
+}
+.date-cells button:hover {
+  background: var(--surface);
+  transform: scale(1.1);
+}
+.date-cells button:active {
+  transform: scale(0.92);
+}
+.date-cells button[aria-current='date'] {
+  color: var(--blue);
+  font-weight: 700;
+}
+.date-cells button[aria-current='date']::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  position: absolute;
+  bottom: 3px;
+}
+.date-cells button[aria-pressed='true'] {
+  color: white;
+  background: var(--action);
+  box-shadow: 0 4px 12px #207de836;
+}
+.date-numbers {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 12px;
+}
+.date-numbers label {
+  font-size: 12px;
+  color: var(--muted);
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.date-numbers input {
+  border-radius: 11px;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  text-align: center;
+  min-height: 42px;
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  border: var(--hairline);
+}
+.zone-note {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-height: 38px;
+  overflow-wrap: anywhere;
+}
+.zone-note svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.date-editor .sheet-actions {
+  margin: 0;
+}
+@media (max-height: 720px) {
+  .date-cells button {
+    width: min(100%, 34px);
+  }
+  .date-editor {
+    gap: 8px;
+  }
+  .date-browse .tool {
+    min-height: 32px;
+    height: 32px;
+  }
+}

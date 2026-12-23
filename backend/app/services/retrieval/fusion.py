@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 from .dense_retriever import ChunkHit
 
 _RRF_K = 60  # Cormack et al. 2009

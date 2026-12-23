@@ -1,16 +1,62 @@
-"""Shared pytest configuration for backend tests.
-
-Sets required environment variables BEFORE any app module is imported,
-preventing the settings cache from being initialized with wrong defaults.
-"""
+"""Keep test credentials deterministic, even in a configured checkout."""
 
 import os
+import socket
 
-# Must be set before any `from app.main import app` runs in any test file.
-# get_settings() caches on first call — whichever test file imports app.main
-# first wins, so we set these here to guarantee consistent values.
-os.environ.setdefault("SUPABASE_URL",              "https://test.supabase.co")
-os.environ.setdefault("SUPABASE_ANON_KEY",         "test-anon-key")
-os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
-os.environ.setdefault("OPENAI_API_KEY",            "test-openai-key")
-os.environ.setdefault("ADMIN_SECRET",              "test-admin-secret")
+import pytest
+
+# Always precede imports of app.main. No operator secrets may be used in unit tests.
+os.environ.update(
+    SUPABASE_URL="https://test.supabase.co",
+    SUPABASE_ANON_KEY="test-anon-key",
+    SUPABASE_SERVICE_ROLE_KEY="test-service-key",
+    OPENAI_API_KEY="test-openai-key",
+    ADMIN_SECRET="test-admin-secret",
+    ADMIN_SECRET_EXTRA="",
+    GUEST_EMAIL="",
+    GUEST_PASSWORD="",
+    DEEPSEEK_API_KEY="",
+    GEMINI_API_KEY="",
+    STRIPE_SECRET_KEY="",
+    STRIPE_WEBHOOK_SECRET="",
+    API_KEY_ENCRYPTION_KEY="",
+    JWT_SECRET="",
+    APP_ENV="development",
+    ANONYMIZED_TELEMETRY="False",
+)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def local_only():
+    """External services must be stubbed or run on loopback."""
+    connect = socket.socket.connect
+    resolve = socket.getaddrinfo
+    allowed = {"localhost", "127.0.0.1", "::1"}
+
+    def check(host):
+        if isinstance(host, bytes):
+            host = host.decode("ascii")
+        if host not in allowed:
+            raise RuntimeError("Unit test attempted a non-local request")
+
+    def local_connect(sock, address):
+        if isinstance(address, tuple):
+            check(address[0])
+        return connect(sock, address)
+
+    def local_resolve(host, *args, **kwargs):
+        check(host)
+        return resolve(host, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patches:
+        patches.setattr(socket.socket, "connect", local_connect)
+        patches.setattr(socket, "getaddrinfo", local_resolve)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def clean_dependencies(monkeypatch):
+    """A route override belongs to its own test, never to the next test."""
+    from app.main import app
+
+    monkeypatch.setattr(app, "dependency_overrides", {})

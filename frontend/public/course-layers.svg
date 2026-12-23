@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 252">
+<defs>
+  <radialGradient id="shade"><stop stop-color="#0b6574" stop-opacity=".4"/><stop offset="1" stop-color="#0879aa" stop-opacity="0"/></radialGradient>
+  <linearGradient id="face" x1=".12" y1="0" x2=".8" y2=".96">
+    <stop stop-color="#cefff8"/><stop offset=".22" stop-color="#90ffe8"/><stop offset=".43" stop-color="#57e2cf"/>
+    <stop offset=".8" stop-color="#17c5bf"/><stop offset="1" stop-color="#71fafa"/>
+  </linearGradient>
+  <linearGradient id="edge">
+    <stop stop-color="#00adae"/><stop offset=".05" stop-color="#76fff0"/><stop offset=".48" stop-color="#069eab"/>
+    <stop offset=".51" stop-color="#7ffcfb"/><stop offset=".54" stop-color="#007da4"/><stop offset=".92" stop-color="#046286"/><stop offset=".985" stop-color="#69fcf4"/><stop offset="1" stop-color="#00afcb"/>
+  </linearGradient>
+  <linearGradient id="shine" x1=".25" x2=".7" y1="0" y2=".55">
+    <stop stop-color="white"/><stop offset=".65" stop-color="#fff" stop-opacity=".03"/><stop offset=".88" stop-color="#fff" stop-opacity=".44"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <path id="plane" d="M47 72Q34 64 48 57L137 16Q150 10 163 16L252 57Q266 64 253 72L163 115Q150 121 137 115Z"/>
+  <g id="layer">
+    <path d="M41 65V79Q41 85 48 88L137 131Q150 137 163 131L252 88Q259 85 259 79V65Z" fill="url(#edge)" stroke="#b7fff1" stroke-width="1"/>
+    <use href="#plane" fill="url(#face)" stroke="#eeffff" stroke-width="1.5"/>
+    <use href="#plane" fill="url(#shine)"/>
+  </g>
+</defs>
+<ellipse fill="url(#shade)" cx="149" cy="220" rx="126" ry="27"/>
+<g transform="translate(0 3)">
+  <use href="#layer" transform="translate(0 94)" opacity=".81"/>
+  <use href="#plane" fill="#115698" opacity=".36" transform="translate(0 98) scale(1 .89)"/>
+  <use href="#layer" transform="translate(0 48)" opacity=".89"/>
+  <use href="#plane" fill="#00718e" opacity=".28" transform="translate(0 48)"/>
+  <use href="#layer"/>
+  <g transform="translate(150 64) matrix(.9 .42 -.9 .42 0 0)" fill="white" fill-opacity=".89">
+    <rect x="-46" y="-46" width="41" height="41" rx="7"/>
+    <rect x="5" y="-46" width="41" height="41" rx="7" opacity=".82"/>
+    <rect x="-46" y="5" width="41" height="41" rx="7" opacity=".73"/>
+    <rect x="5" y="5" width="41" height="41" rx="7" opacity=".46"/>
+  </g>
+</g>
+</svg>

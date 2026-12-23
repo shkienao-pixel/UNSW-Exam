@@ -1,0 +1,539 @@
+{
+  "method": "frontend/preview/measure.mjs",
+  "baseline": {
+    "commit": "37e7bd94f572c1575360adf99568f654eec2f0c9",
+    "browser": "141.0.7390.37",
+    "viewport": "390x844",
+    "bytes": "encodedBodySize of top-frame Next.js scripts and styles",
+    "pages": {
+      "landing": {
+        "path": "/",
+        "median": 572353,
+        "runs": [
+          {
+            "js": 556387,
+            "css": 15966,
+            "bytes": 572353
+          },
+          {
+            "js": 463354,
+            "css": 15966,
+            "bytes": 479320
+          },
+          {
+            "js": 556387,
+            "css": 15966,
+            "bytes": 572353
+          }
+        ]
+      },
+      "dashboard": {
+        "path": "/dashboard",
+        "median": 482932,
+        "runs": [
+          {
+            "js": 462784,
+            "css": 20148,
+            "bytes": 482932
+          },
+          {
+            "js": 462784,
+            "css": 20148,
+            "bytes": 482932
+          },
+          {
+            "js": 462784,
+            "css": 20148,
+            "bytes": 482932
+          }
+        ]
+      },
+      "flashcards": {
+        "path": "/courses/vision?view=flashcards",
+        "median": 657449,
+        "runs": [
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          },
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          },
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          }
+        ]
+      },
+      "materials": {
+        "path": "/courses/vision?view=resources",
+        "median": 657449,
+        "runs": [
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          },
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          },
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          }
+        ]
+      },
+      "papers": {
+        "path": "/courses/vision?view=quiz",
+        "median": 657449,
+        "runs": [
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          },
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          },
+          {
+            "js": 635788,
+            "css": 21661,
+            "bytes": 657449
+          }
+        ]
+      },
+      "admin": {
+        "path": "/admin",
+        "median": 256353,
+        "runs": [
+          {
+            "js": 240981,
+            "css": 15372,
+            "bytes": 256353
+          },
+          {
+            "js": 240981,
+            "css": 15372,
+            "bytes": 256353
+          },
+          {
+            "js": 240981,
+            "css": 15372,
+            "bytes": 256353
+          }
+        ]
+      }
+    }
+  },
+  "redesign": {
+    "commit": "491cb20b7d985274250174d878ed8d932bbdb897",
+    "browser": "141.0.7390.37",
+    "viewport": "390x844",
+    "bytes": "encodedBodySize of top-frame Next.js scripts and styles",
+    "pages": {
+      "landing": {
+        "path": "/",
+        "median": 177897,
+        "runs": [
+          {
+            "js": 168031,
+            "css": 9866,
+            "bytes": 177897
+          },
+          {
+            "js": 168031,
+            "css": 9866,
+            "bytes": 177897
+          },
+          {
+            "js": 168031,
+            "css": 9866,
+            "bytes": 177897
+          }
+        ]
+      },
+      "dashboard": {
+        "path": "/dashboard",
+        "median": 201050,
+        "runs": [
+          {
+            "js": 187020,
+            "css": 14030,
+            "bytes": 201050
+          },
+          {
+            "js": 187020,
+            "css": 14030,
+            "bytes": 201050
+          },
+          {
+            "js": 187020,
+            "css": 14030,
+            "bytes": 201050
+          }
+        ]
+      },
+      "flashcards": {
+        "path": "/courses/vision?view=flashcards",
+        "median": 215099,
+        "runs": [
+          {
+            "js": 199566,
+            "css": 15533,
+            "bytes": 215099
+          },
+          {
+            "js": 199566,
+            "css": 15533,
+            "bytes": 215099
+          },
+          {
+            "js": 199566,
+            "css": 15533,
+            "bytes": 215099
+          }
+        ]
+      },
+      "materials": {
+        "path": "/courses/vision?view=resources",
+        "median": 201798,
+        "runs": [
+          {
+            "js": 189997,
+            "css": 11801,
+            "bytes": 201798
+          },
+          {
+            "js": 189997,
+            "css": 11801,
+            "bytes": 201798
+          },
+          {
+            "js": 189997,
+            "css": 11801,
+            "bytes": 201798
+          }
+        ]
+      },
+      "papers": {
+        "path": "/courses/vision?view=quiz",
+        "median": 213043,
+        "runs": [
+          {
+            "js": 199097,
+            "css": 13946,
+            "bytes": 213043
+          },
+          {
+            "js": 199097,
+            "css": 13946,
+            "bytes": 213043
+          },
+          {
+            "js": 199097,
+            "css": 13946,
+            "bytes": 213043
+          }
+        ]
+      },
+      "admin": {
+        "path": "/admin",
+        "median": 181429,
+        "runs": [
+          {
+            "js": 170766,
+            "css": 10663,
+            "bytes": 181429
+          },
+          {
+            "js": 170766,
+            "css": 10663,
+            "bytes": 181429
+          },
+          {
+            "js": 170766,
+            "css": 10663,
+            "bytes": 181429
+          }
+        ]
+      }
+    }
+  },
+  "appleWorkspace": {
+    "commit": "9ea191755c0f9626bd3d828e60adbbf786d981c8",
+    "browser": "141.0.7390.37",
+    "viewport": "390x844",
+    "bytes": "encodedBodySize of top-frame Next.js scripts and styles",
+    "pages": {
+      "landing": {
+        "path": "/",
+        "median": 175131,
+        "runs": [
+          {
+            "js": 166423,
+            "css": 8708,
+            "bytes": 175131
+          },
+          {
+            "js": 166423,
+            "css": 8708,
+            "bytes": 175131
+          },
+          {
+            "js": 166423,
+            "css": 8708,
+            "bytes": 175131
+          }
+        ]
+      },
+      "dashboard": {
+        "path": "/dashboard",
+        "median": 188654,
+        "runs": [
+          {
+            "js": 178726,
+            "css": 9928,
+            "bytes": 188654
+          },
+          {
+            "js": 178726,
+            "css": 9928,
+            "bytes": 188654
+          },
+          {
+            "js": 178726,
+            "css": 9928,
+            "bytes": 188654
+          }
+        ]
+      },
+      "flashcards": {
+        "path": "/courses/vision?view=flashcards",
+        "median": 198665,
+        "runs": [
+          {
+            "js": 188609,
+            "css": 10056,
+            "bytes": 198665
+          },
+          {
+            "js": 188609,
+            "css": 10056,
+            "bytes": 198665
+          },
+          {
+            "js": 188609,
+            "css": 10056,
+            "bytes": 198665
+          }
+        ]
+      },
+      "materials": {
+        "path": "/courses/vision?view=resources",
+        "median": 194057,
+        "runs": [
+          {
+            "js": 184932,
+            "css": 9125,
+            "bytes": 194057
+          },
+          {
+            "js": 184932,
+            "css": 9125,
+            "bytes": 194057
+          },
+          {
+            "js": 184932,
+            "css": 9125,
+            "bytes": 194057
+          }
+        ]
+      },
+      "papers": {
+        "path": "/courses/vision?view=quiz",
+        "median": 199964,
+        "runs": [
+          {
+            "js": 190481,
+            "css": 9483,
+            "bytes": 199964
+          },
+          {
+            "js": 190481,
+            "css": 9483,
+            "bytes": 199964
+          },
+          {
+            "js": 190481,
+            "css": 9483,
+            "bytes": 199964
+          }
+        ]
+      },
+      "admin": {
+        "path": "/admin",
+        "median": 176330,
+        "runs": [
+          {
+            "js": 168050,
+            "css": 8280,
+            "bytes": 176330
+          },
+          {
+            "js": 168050,
+            "css": 8280,
+            "bytes": 176330
+          },
+          {
+            "js": 168050,
+            "css": 8280,
+            "bytes": 176330
+          }
+        ]
+      }
+    }
+  },
+  "studentJourney": {
+    "commit": "fc8e404494ab6116762e246a259a3cfc5496dad5",
+    "browser": "141.0.7390.37",
+    "viewport": "390x844",
+    "bytes": "encodedBodySize of top-frame Next.js scripts and styles",
+    "pages": {
+      "landing": {
+        "path": "/",
+        "median": 178148,
+        "runs": [
+          {
+            "js": 168170,
+            "css": 9978,
+            "bytes": 178148
+          },
+          {
+            "js": 168170,
+            "css": 9978,
+            "bytes": 178148
+          },
+          {
+            "js": 168170,
+            "css": 9978,
+            "bytes": 178148
+          }
+        ]
+      },
+      "dashboard": {
+        "path": "/dashboard",
+        "median": 205382,
+        "runs": [
+          {
+            "js": 190858,
+            "css": 14524,
+            "bytes": 205382
+          },
+          {
+            "js": 190858,
+            "css": 14524,
+            "bytes": 205382
+          },
+          {
+            "js": 190858,
+            "css": 14524,
+            "bytes": 205382
+          }
+        ]
+      },
+      "flashcards": {
+        "path": "/courses/vision?view=flashcards",
+        "median": 218447,
+        "runs": [
+          {
+            "js": 202701,
+            "css": 15746,
+            "bytes": 218447
+          },
+          {
+            "js": 202701,
+            "css": 15746,
+            "bytes": 218447
+          },
+          {
+            "js": 202701,
+            "css": 15746,
+            "bytes": 218447
+          }
+        ]
+      },
+      "materials": {
+        "path": "/courses/vision?view=resources",
+        "median": 211057,
+        "runs": [
+          {
+            "js": 197245,
+            "css": 13812,
+            "bytes": 211057
+          },
+          {
+            "js": 197245,
+            "css": 13812,
+            "bytes": 211057
+          },
+          {
+            "js": 197245,
+            "css": 13812,
+            "bytes": 211057
+          }
+        ]
+      },
+      "papers": {
+        "path": "/courses/vision?view=quiz",
+        "median": 215984,
+        "runs": [
+          {
+            "js": 201426,
+            "css": 14558,
+            "bytes": 215984
+          },
+          {
+            "js": 201426,
+            "css": 14558,
+            "bytes": 215984
+          },
+          {
+            "js": 201426,
+            "css": 14558,
+            "bytes": 215984
+          }
+        ]
+      },
+      "admin": {
+        "path": "/admin",
+        "median": 182095,
+        "runs": [
+          {
+            "js": 171320,
+            "css": 10775,
+            "bytes": 182095
+          },
+          {
+            "js": 171320,
+            "css": 10775,
+            "bytes": 182095
+          },
+          {
+            "js": 171320,
+            "css": 10775,
+            "bytes": 182095
+          }
+        ]
+      }
+    }
+  }
+}

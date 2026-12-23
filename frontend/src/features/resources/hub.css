@@ -1,0 +1,295 @@
+.hub {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.shelves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 336px), 1fr));
+  gap: 15px;
+}
+.shelf {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--blue) 5%, var(--paper)), var(--paper) 56%);
+  transition:
+    transform 0.32s var(--ease),
+    box-shadow 0.25s var(--ease);
+}
+.shelf:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 13px 38px #18294a17;
+}
+.shelf > svg {
+  flex: none;
+  margin-left: auto;
+  align-self: flex-start;
+  color: var(--muted);
+}
+.shelf-copy {
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.shelf-copy strong {
+  color: var(--blue);
+  letter-spacing: 0.02em;
+  font-weight: 620;
+  font-size: 13px;
+}
+.shelf-copy .course-name {
+  font-size: 18px;
+  font-weight: 640;
+  margin-block: 5px 10px;
+  gap: 3px;
+}
+.shelf-copy .course-name [lang='zh-CN'] {
+  font-size: 14px;
+}
+.shelf-copy small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.shelf-art {
+  width: 88px;
+  height: 70px;
+  isolation: isolate;
+  position: relative;
+  display: block;
+  flex: none;
+  perspective: 260px;
+  transform: rotate(-7deg);
+  filter: drop-shadow(1px 8px 8px #0055c620);
+}
+.shelf-art::before,
+.shelf-art::after,
+.shelf-art i {
+  content: '';
+  display: block;
+  position: absolute;
+  border-radius: 9px;
+  transform-origin: 50% 100%;
+  transition: transform 0.54s cubic-bezier(0.16, 0.94, 0.25, 1.1);
+}
+.shelf-art::before {
+  inset: 1% 0 0;
+  background: linear-gradient(135deg, #27c3ff, #0662d8);
+  clip-path: polygon(0 0, 36% 0, 47% 12%, 100% 12%, 100% 100%, 0 100%);
+}
+.shelf-art i {
+  inset: 14% 6% 3%;
+  background: linear-gradient(#fff, #b6d8ff);
+  box-shadow: 0 -1px 3px #23366324;
+  transform: rotateX(-6deg);
+}
+.shelf-art i:nth-child(2) {
+  top: 20%;
+  transform: rotateX(-11deg);
+}
+.shelf-art i:nth-child(3) {
+  top: 26%;
+  transform: rotateX(-18deg);
+}
+.shelf-art::after {
+  inset: 28% 0 0;
+  transform: rotateX(-22deg);
+  background: linear-gradient(160deg, #92efffef, #58beff 50%, #3685ed);
+  box-shadow:
+    inset 0 1px 1px #fffd,
+    inset 0 -2px 3px #2359d477;
+}
+.shelf:nth-child(4n + 2) .shelf-art {
+  filter: hue-rotate(50deg) drop-shadow(1px 8px 8px #5a24cc22);
+}
+.shelf:nth-child(4n + 3) .shelf-art {
+  filter: hue-rotate(-42deg) drop-shadow(1px 8px 8px #06b78524);
+}
+.shelf:nth-child(4n) .shelf-art {
+  filter: hue-rotate(179deg) drop-shadow(1px 8px 8px #bf6a1026);
+}
+.shelf:is(:hover, :focus-visible) .shelf-art::after {
+  transform: rotateX(-59deg);
+}
+.shelf:is(:hover, :focus-visible) .shelf-art i:first-child {
+  transform: translateY(-23%) rotateZ(9deg);
+}
+.shelf:is(:hover, :focus-visible) .shelf-art i:nth-child(2) {
+  transform: translateY(-16%) rotateZ(-7deg) rotateX(-16deg);
+}
+.shelf:is(:hover, :focus-visible) .shelf-art i:nth-child(3) {
+  transform: translateY(-4%) rotateX(-32deg);
+}
+.hub-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.hub-controls .course-search {
+  flex: 1;
+  min-width: min(100%, 245px);
+  max-width: none;
+}
+.hub-controls .picker-trigger.control {
+  width: auto;
+  min-height: 44px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  border: 0;
+  border-radius: 14px;
+  gap: 10px;
+}
+.hub-controls .picker-trigger.control:is(:hover, [aria-expanded='true']) {
+  background: var(--blue-soft);
+}
+.hub-types {
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 4px 0;
+}
+.hub .hub-types button {
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  min-height: 37px;
+  padding: 7px 15px;
+}
+.hub .hub-types button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.hub-status {
+  min-height: 24px;
+  margin-top: -4px;
+}
+.hub-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.hub-section h2 a {
+  display: flex;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.hub-section h2 a:hover {
+  color: var(--blue);
+}
+.hub-section h2 strong {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.hub-section h2 span {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.46;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .shelves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .shelf {
+    flex-direction: column;
+    align-items: start;
+    position: relative;
+    gap: 7px;
+    padding: 14px;
+  }
+  .shelf-art {
+    position: absolute;
+    top: 9px;
+    right: 12px;
+    width: 32px;
+    height: 25px;
+  }
+  .shelf-copy .course-name {
+    font-size: 15px;
+    margin-block: 10px 4px;
+  }
+  .shelf-copy strong {
+    display: block;
+    padding-right: 34px;
+    font-size: 12px;
+  }
+  .shelf-copy small,
+  .shelf-copy .course-name [lang='zh-CN'] {
+    font-size: 12px;
+  }
+  .shelves .shelf:only-child {
+    grid-column: 1/-1;
+  }
+  .hub-controls .course-search {
+    flex-basis: 100%;
+  }
+  .hub-controls .picker-trigger.control {
+    flex: 1;
+    padding-inline: 11px;
+    gap: 6px;
+  }
+  .hub .hub-types button {
+    padding: 8px 12px;
+  }
+  .hub-section h2 span {
+    flex-basis: 100%;
+    order: 2;
+  }
+  .shelf > svg {
+    display: none;
+  }
+  .hub {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 600px) {
+  .page-head:has(+ .hub) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .hub .file-row .btn {
+    min-height: 40px;
+  }
+}
+@media (max-width: 360px) {
+  .hub .hub-types {
+    gap: 5px;
+  }
+  .hub .hub-types button {
+    padding: 8px;
+    font-size: 12.5px;
+    min-height: 38px;
+  }
+  .hub {
+    gap: 12px;
+  }
+}
+
+.unlock-receipt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  font-size: 14px;
+}
+.unlock-receipt > span {
+  flex: 1 1 130px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.unlock-receipt > svg {
+  color: var(--green);
+}
+.unlock-receipt .btn {
+  margin-left: auto;
+}

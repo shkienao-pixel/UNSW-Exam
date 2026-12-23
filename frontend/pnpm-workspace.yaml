@@ -1,0 +1,6 @@
+allowBuilds:
+  sharp: true
+
+# PDF.js only runs in the browser. Do not install its optional native Node canvas.
+overrides:
+  "pdfjs-dist>@napi-rs/canvas": "-"

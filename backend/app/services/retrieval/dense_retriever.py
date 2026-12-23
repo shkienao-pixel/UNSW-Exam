@@ -1,6 +1,13 @@
+"""Scoped vector lookup and verification against the active SQL index."""
+
 from __future__ import annotations
+
 import logging
 from dataclasses import dataclass
+
+from supabase import Client
+
+from . import vectors
 
 logger = logging.getLogger(__name__)
 
@@ -11,45 +18,69 @@ class ChunkHit:
     content: str
     artifact_id: int
     chunk_index: int
-    score: float  # higher = more relevant
+    score: float
+
+
+def _live_hits(db: Client, course_id: str, ranked: dict[str, tuple[int, float]]) -> list[ChunkHit]:
+    """Deleted, superseded and cross-course vector IDs cannot supply answer text."""
+    if not ranked:
+        return []
+    rows = (
+        db.table("artifact_chunks")
+        .select("id,artifact_id,chunk_index,content")
+        .eq("course_id", course_id)
+        .in_("id", list(ranked))
+        .execute()
+        .data
+        or []
+    )
+    hits = []
+    for row in rows:
+        cid = str(row["id"])
+        pair = ranked.get(cid)
+        if pair and int(row["artifact_id"]) == pair[0]:
+            hits.append(ChunkHit(cid, row["content"], pair[0], row["chunk_index"], pair[1]))
+    return sorted(hits, key=lambda h: (-h.score, h.chunk_id))
 
 
 def dense_retrieve(
+    db: Client,
     course_id: str,
     queries: list[str],
     top_k: int = 20,
     artifact_ids: list[int] | None = None,
 ) -> list[ChunkHit]:
-    """Search ChromaDB with one or more query embeddings. Returns [] on any failure."""
-    from app.services.rag_service import _chroma_collection, _embed
+    """Filter before ranking, then keep each passage's best bilingual score."""
+    if artifact_ids == [] or not queries or top_k <= 0:
+        return []
+    allowed = set(artifact_ids) if artifact_ids is not None else None
     try:
-        col = _chroma_collection(course_id)
-        if col.count() == 0:
+        col = vectors.collection(course_id)
+        size = col.count()
+        if not size:
             return []
-        embeddings = _embed(queries)
-        seen: set[str] = set()
-        hits: list[ChunkHit] = []
-        for emb in embeddings:
-            n = min(top_k, col.count())
-            qr = col.query(query_embeddings=[emb], n_results=n)
-            for i, doc_id in enumerate(qr["ids"][0]):
-                if doc_id in seen:
+        embeddings = vectors.embed(db, queries)
+        if not embeddings:
+            return []
+        where = {"artifact_id": {"$in": [str(a) for a in sorted(allowed)]}} if allowed else None
+        result = col.query(
+            query_embeddings=embeddings,
+            n_results=min(top_k, size),
+            where=where,
+            include=["metadatas", "distances"],
+        )
+        ranked: dict[str, tuple[int, float]] = {}
+        for ids, metas, distances in zip(
+            result["ids"], result["metadatas"], result["distances"], strict=True
+        ):
+            for cid, meta, distance in zip(ids, metas, distances, strict=True):
+                aid = int(meta["artifact_id"])
+                if allowed is not None and aid not in allowed:
                     continue
-                seen.add(doc_id)
-                meta = qr["metadatas"][0][i]
-                art_id = int(meta.get("artifact_id", 0))
-                if artifact_ids and art_id not in artifact_ids:
-                    continue
-                dist = qr["distances"][0][i] if qr.get("distances") else 0.5
-                hits.append(ChunkHit(
-                    chunk_id=doc_id,
-                    content=qr["documents"][0][i],
-                    artifact_id=art_id,
-                    chunk_index=int(meta.get("chunk_index", 0)),
-                    score=1.0 - min(dist, 1.0),
-                ))
-        hits.sort(key=lambda h: h.score, reverse=True)
-        return hits[:top_k]
+                score = 1.0 - min(float(distance), 1.0)
+                if cid not in ranked or ranked[cid][1] < score:
+                    ranked[cid] = (aid, score)
+        return _live_hits(db, course_id, ranked)[:top_k]
     except Exception as exc:
-        logger.warning("Dense retrieval failed %s: %s", course_id, exc)
+        logger.warning("Dense retrieval unavailable for %s (%s)", course_id, type(exc).__name__)
         return []

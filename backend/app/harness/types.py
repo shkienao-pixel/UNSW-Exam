@@ -1,4 +1,5 @@
 """Shared data types for the AI Execution Harness."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -13,7 +14,7 @@ class GenerationRequest:
     course_id: str
     job_type: str
     """
-    "summary" | "quiz" | "outline" | "flashcards" | "ask" | "exam_mock"
+    "quiz" | "flashcards" | "ask" | "exam_mock"
     """
     scope_set_id: int | None = None
     artifact_ids: list[int] | None = None
@@ -22,15 +23,26 @@ class GenerationRequest:
     question: str = ""
     """ask 专用：用户问题"""
     context_mode: str = "all"
-    """ask 专用：'all' | 'revision'"""
+    """'all' keeps the direct stream, 'materials' and 'revision' opt in to retrieval."""
     history: list[dict] | None = None
     """ask 专用：对话历史"""
     course_name: str = ""
     """ask/stream 专用"""
     job_id: str | None = None
     """异步路径：关联的 job_id"""
+    claim_id: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
     """扩展字段（exam_mock 等）"""
+    require_context: bool = False
+
+    @property
+    def wants_materials(self) -> bool:
+        return (
+            self.require_context
+            or self.artifact_ids is not None
+            or self.scope_set_id is not None
+            or self.context_mode in {"revision", "materials"}
+        )
 
 
 @dataclass

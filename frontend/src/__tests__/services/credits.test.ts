@@ -1,56 +1,31 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { it, expect } from 'vitest'
+import { credits } from '@/lib/http/account'
+import { mockHttp } from './http'
+const { reply, called, fetcher } = mockHttp()
 
-vi.mock('@/lib/api', () => ({
-  api: {
-    credits: {
-      balance: vi.fn(),
-    },
-  },
-}))
-
-import { fetchCreditBalance } from '@/services/credits'
-import { api } from '@/lib/api'
-
-describe('fetchCreditBalance', () => {
-  beforeEach(() => vi.clearAllMocks())
-
-  it('returns the balance number from api response', async () => {
-    vi.mocked(api.credits.balance).mockResolvedValue({ balance: 42 })
-    const result = await fetchCreditBalance()
-    expect(result).toBe(42)
-  })
-
-  it('returns zero balance', async () => {
-    vi.mocked(api.credits.balance).mockResolvedValue({ balance: 0 })
-    const result = await fetchCreditBalance()
-    expect(result).toBe(0)
-  })
-
-  it('returns large balance correctly', async () => {
-    vi.mocked(api.credits.balance).mockResolvedValue({ balance: 9999 })
-    const result = await fetchCreditBalance()
-    expect(result).toBe(9999)
-  })
-
-  it('calls api.credits.balance with no arguments', async () => {
-    vi.mocked(api.credits.balance).mockResolvedValue({ balance: 10 })
-    await fetchCreditBalance()
-    expect(api.credits.balance).toHaveBeenCalledOnce()
-    expect(api.credits.balance).toHaveBeenCalledWith()
-  })
-
-  it('propagates network error', async () => {
-    vi.mocked(api.credits.balance).mockRejectedValue(new Error('Network error'))
-    await expect(fetchCreditBalance()).rejects.toThrow('Network error')
-  })
-
-  it('propagates 401 unauthorized error', async () => {
-    vi.mocked(api.credits.balance).mockRejectedValue(new Error('Unauthorized'))
-    await expect(fetchCreditBalance()).rejects.toThrow('Unauthorized')
-  })
-
-  it('propagates 500 server error', async () => {
-    vi.mocked(api.credits.balance).mockRejectedValue(new Error('Internal server error'))
-    await expect(fetchCreditBalance()).rejects.toThrow('Internal server error')
-  })
+it.each([0, 7, 180000])('retains a real balance of %i credits', async (balance) => {
+  reply({ balance })
+  expect(await credits.balance()).toEqual({ balance })
+  called('/credits/balance')
 })
+it('preserves the settlement reference in the ledger', async () => {
+  const ledger = [{ id: '1', amount: 1000, type: 'purchase', ref_id: 'order' }]
+  reply(ledger)
+  expect(await credits.transactions()).toEqual(ledger)
+  called('/credits/transactions')
+})
+it('network errors do not become zero credits', async () => {
+  fetcher.mockRejectedValueOnce(new TypeError('offline'))
+  await expect(credits.balance()).rejects.toMatchObject({ status: 0 })
+  called('/credits/balance')
+})
+it.each(['1000', '3000', '7000'] as const)(
+  'creates one %s credit checkout with both return URLs',
+  async (size) => {
+    const success_url = 'https://example.invalid/credits?session_id={CHECKOUT_SESSION_ID}'
+    const cancel_url = 'https://example.invalid/credits'
+    reply({ session_id: '1', checkout_url: 'https://example.invalid/checkout' })
+    expect(await credits.checkout(success_url, cancel_url, size)).toMatchObject({ session_id: '1' })
+    called('/credits/checkout', 'POST', { success_url, cancel_url, package: size })
+  },
+)

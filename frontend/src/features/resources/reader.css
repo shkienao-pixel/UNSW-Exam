@@ -1,0 +1,172 @@
+.pdf-dialog .sheet-header h2 {
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}
+.pdf-dialog :is(iframe, .pdf-reader) {
+  border: none;
+  border-radius: 14px;
+  width: 100%;
+  height: clamp(140px, calc(100dvh - 246px), 70dvh);
+}
+.file-tools,
+.file-study {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.file-tools {
+  justify-content: space-between;
+}
+.file-tools a {
+  min-height: 38px;
+  font-size: 13px;
+}
+.file-study .btn {
+  min-height: 40px;
+}
+@media (max-width: 560px) {
+  .file-tools {
+    gap: 4px;
+  }
+  .file-study {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .file-study .btn {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .pdf-dialog :is(iframe, .pdf-reader) {
+    height: clamp(110px, calc(100dvh - 278px), 64dvh);
+  }
+}
+@media (max-width: 410px) {
+  .file-study .btn svg {
+    display: none;
+  }
+}
+
+.pdf-dialog .sheet-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.reading-space {
+  display: grid;
+  min-width: 0;
+}
+.file-study .ask-short,
+.annotating .sheet-body > .segments {
+  display: none;
+}
+.annotating .reading-space {
+  grid-template-columns: minmax(0, 1.3fr) minmax(376px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  height: clamp(320px, calc(100dvh - 212px - var(--safe-t) - var(--safe-b)), 78dvh);
+}
+.annotating :is(iframe, .pdf-reader) {
+  height: 100%;
+}
+.reading-notes {
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  border: var(--hairline);
+  border-radius: 16px;
+}
+.reading-notes .note-canvas {
+  min-height: 128px;
+}
+.reading-notes .window-scope {
+  padding: 12px 16px;
+}
+.reading-notes .scoped-course {
+  min-width: 0;
+}
+.reading-notes .note-pages {
+  padding-inline: 8px 12px;
+}
+@media (max-width: 880px) {
+  .annotating .sheet-body > .segments {
+    display: flex;
+    width: 100%;
+  }
+  .annotating .sheet-body > .segments button {
+    flex: 1;
+    min-height: 36px;
+  }
+  .annotating .reading-space {
+    grid-template-columns: minmax(0, 1fr);
+    height: clamp(280px, calc(100dvh - 258px - var(--safe-t) - var(--safe-b)), 78dvh);
+  }
+  .reading-space[data-pane='notes'] > :is(iframe, .pdf-reader),
+  .reading-space[data-pane='read'] > .reading-notes {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .pdf-dialog {
+    width: calc(100% - 16px);
+  }
+  .pdf-dialog .sheet-body {
+    padding: 0 12px 14px;
+    gap: 10px;
+  }
+  .pdf-dialog .sheet-header {
+    padding: 10px 12px 8px 16px;
+  }
+  .pdf-dialog .sheet-header h2 {
+    font-size: 16px;
+  }
+  .pdf-dialog .file-tools a {
+    margin-inline: 4px;
+  }
+  .annotating .file-study {
+    width: auto;
+  }
+  .annotating .file-study .btn {
+    flex: none;
+    padding-inline: 10px;
+  }
+  .annotating .reading-space {
+    height: clamp(280px, calc(100dvh - 222px - var(--safe-t) - var(--safe-b)), 78dvh);
+  }
+  .file-study .ask-long {
+    display: none;
+  }
+  .file-study .ask-short {
+    display: inline;
+  }
+  .reading-notes .note-pages {
+    padding: 6px 3px;
+    gap: 2px;
+  }
+  .reading-notes .note-pages .btn {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .reading-notes .window-scope {
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 360px) {
+  .reading-notes .note-pages .btn svg,
+  .annotating .file-study .btn svg {
+    display: none;
+  }
+  .reading-notes .note-pages .tool {
+    width: 36px;
+  }
+  .annotating .file-study .btn {
+    font-size: 12px;
+  }
+  .annotating .file-tools a {
+    font-size: 12px;
+  }
+}

@@ -10,25 +10,21 @@ Covers:
 
 from __future__ import annotations
 
-import sys
 import os
-from unittest.mock import MagicMock, patch
+import sys
+from unittest.mock import MagicMock
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-os.environ.setdefault("SUPABASE_URL",              "https://test.supabase.co")
-os.environ.setdefault("SUPABASE_ANON_KEY",         "test-anon")
-os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service")
-os.environ.setdefault("OPENAI_API_KEY",            "test-openai")
-os.environ.setdefault("ADMIN_SECRET",              "test-admin-secret")
 
 from pydantic import ValidationError
+
 from app.routers.feedback import FeedbackCreate, FeedbackStatusUpdate
 
-
 # ── FeedbackCreate validation ─────────────────────────────────────────────────
+
 
 class TestFeedbackCreate:
     def test_valid_minimal(self):
@@ -68,6 +64,7 @@ class TestFeedbackCreate:
 
 # ── FeedbackStatusUpdate validation ──────────────────────────────────────────
 
+
 class TestFeedbackStatusUpdate:
     def test_pending_accepted(self):
         s = FeedbackStatusUpdate(status="pending")
@@ -100,10 +97,13 @@ class TestFeedbackStatusUpdate:
 
 # ── Endpoint tests ────────────────────────────────────────────────────────────
 
+
 def _make_client():
     from fastapi.testclient import TestClient
-    from app.main import app
+
     from app.core.dependencies import get_current_user, get_db
+    from app.main import app
+
     app.dependency_overrides[get_current_user] = lambda: {"id": "user-uuid-1", "email": "t@t.com"}
     app.dependency_overrides[get_db] = lambda: MagicMock()
     return TestClient(app, raise_server_exceptions=False)
@@ -120,9 +120,12 @@ class TestSubmitFeedback:
         )
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
-        resp = client.post("/feedback", json={"content": "找到了一个bug", "page_url": "/courses/c1"})
+        resp = client.post(
+            "/feedback", json={"content": "找到了一个bug", "page_url": "/courses/c1"}
+        )
         assert resp.status_code == 201
         body = resp.json()
         assert body["ok"] is True
@@ -137,6 +140,7 @@ class TestSubmitFeedback:
         )
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
         client.post("/feedback", json={"content": "test", "page_url": "/page"})
@@ -147,8 +151,10 @@ class TestSubmitFeedback:
 
     def test_submit_without_auth_returns_401(self):
         from fastapi.testclient import TestClient
-        from app.main import app
+
         from app.core.dependencies import get_current_user, get_db
+        from app.main import app
+
         # Remove override so real auth runs
         app.dependency_overrides.pop(get_current_user, None)
         app.dependency_overrides[get_db] = lambda: MagicMock()
@@ -167,19 +173,19 @@ class TestSubmitFeedback:
         resp = client.post("/feedback", json={"content": "x" * 2001, "page_url": "/page"})
         assert resp.status_code == 422
 
-    def test_empty_insert_data_returns_ok_with_none_id(self):
-        """When DB returns no rows, id should be None but ok=True."""
+    def test_empty_insert_data_never_reports_a_false_success(self):
+        """The sender must be able to distinguish a receipt from a missing insert."""
         client = _make_client()
         sb = MagicMock()
         sb.table.return_value.insert.return_value.execute.return_value = MagicMock(data=[])
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
         resp = client.post("/feedback", json={"content": "hello", "page_url": "/"})
-        assert resp.status_code == 201
-        assert resp.json()["ok"] is True
-        assert resp.json()["id"] is None
+        assert resp.status_code == 503
+        assert "ok" not in resp.json()
 
 
 class TestListFeedback:
@@ -187,8 +193,10 @@ class TestListFeedback:
 
     def _make_admin_client(self):
         from fastapi.testclient import TestClient
-        from app.main import app
+
         from app.core.dependencies import get_current_user, get_db
+        from app.main import app
+
         app.dependency_overrides[get_current_user] = lambda: {"id": "u1", "email": "t@t.com"}
         app.dependency_overrides[get_db] = lambda: MagicMock()
         return TestClient(app, raise_server_exceptions=False)
@@ -196,9 +204,12 @@ class TestListFeedback:
     def test_requires_admin_secret(self):
         client = self._make_admin_client()
         sb = MagicMock()
-        sb.table.return_value.select.return_value.order.return_value.execute.return_value = MagicMock(data=[])
+        sb.table.return_value.select.return_value.order.return_value.execute.return_value = (
+            MagicMock(data=[])
+        )
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
         resp = client.get("/admin/feedback")
@@ -207,16 +218,22 @@ class TestListFeedback:
     def test_valid_secret_returns_list(self):
         client = self._make_admin_client()
         rows = [
-            {"id": "1", "content": "issue", "page_url": "/", "status": "pending",
-             "user_id": "u1", "created_at": "2025-01-01T00:00:00"},
+            {
+                "id": "1",
+                "content": "issue",
+                "page_url": "/",
+                "status": "pending",
+                "user_id": "u1",
+                "created_at": "2025-01-01T00:00:00",
+            },
         ]
         sb = MagicMock()
-        (sb.table.return_value
-           .select.return_value
-           .order.return_value
-           .execute.return_value) = MagicMock(data=rows)
+        (
+            sb.table.return_value.select.return_value.order.return_value.execute.return_value
+        ) = MagicMock(data=rows)
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
         resp = client.get("/admin/feedback", headers={"X-Admin-Secret": "test-admin-secret"})
@@ -235,37 +252,35 @@ class TestListFeedback:
         eq_mock = MagicMock()
         eq_mock.execute.return_value = MagicMock(data=[])
         # Actual chain: .select().order("created_at").order("id").range().eq(...)
-        (sb.table.return_value
-           .select.return_value
-           .order.return_value
-           .order.return_value
-           .range.return_value
-           .eq.return_value) = eq_mock
+        (
+            sb.table.return_value.select.return_value.order.return_value.order.return_value.range.return_value.eq.return_value
+        ) = eq_mock
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
-        resp = client.get("/admin/feedback?status=pending",
-                          headers={"X-Admin-Secret": "test-admin-secret"})
+        resp = client.get(
+            "/admin/feedback?status=pending", headers={"X-Admin-Secret": "test-admin-secret"}
+        )
         assert resp.status_code == 200
         # eq must have been called with "status" filter on the range result
-        (sb.table.return_value
-           .select.return_value
-           .order.return_value
-           .order.return_value
-           .range.return_value
-           .eq.assert_called_once_with("status", "pending"))
+        (
+            sb.table.return_value.select.return_value.order.return_value.order.return_value.range.return_value.eq.assert_called_once_with(
+                "status", "pending"
+            )
+        )
 
     def test_no_status_filter_skips_eq(self):
         """Without ?status=, .eq() must NOT be called."""
         client = self._make_admin_client()
         sb = MagicMock()
-        (sb.table.return_value
-           .select.return_value
-           .order.return_value
-           .execute.return_value) = MagicMock(data=[])
+        (
+            sb.table.return_value.select.return_value.order.return_value.execute.return_value
+        ) = MagicMock(data=[])
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
         resp = client.get("/admin/feedback", headers={"X-Admin-Secret": "test-admin-secret"})
@@ -278,8 +293,10 @@ class TestUpdateFeedbackStatus:
 
     def _make_admin_client(self):
         from fastapi.testclient import TestClient
-        from app.main import app
+
         from app.core.dependencies import get_current_user, get_db
+        from app.main import app
+
         app.dependency_overrides[get_current_user] = lambda: {"id": "u1", "email": "t@t.com"}
         app.dependency_overrides[get_db] = lambda: MagicMock()
         return TestClient(app, raise_server_exceptions=False)
@@ -288,14 +305,14 @@ class TestUpdateFeedbackStatus:
         client = self._make_admin_client()
         sb = MagicMock()
         row_data = [{"id": "fb-1", "status": "resolved", "content": "bug", "page_url": "/"}]
-        # update step — return value unused by code
-        # select step — must return the row
-        (sb.table.return_value
-           .select.return_value
-           .eq.return_value
-           .execute.return_value) = MagicMock(data=row_data)
+        sb.rpc.return_value.execute.return_value.data = {
+            "ok": True,
+            "changed": True,
+            "item": row_data[0],
+        }
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
         resp = client.patch(
@@ -311,13 +328,10 @@ class TestUpdateFeedbackStatus:
     def test_update_missing_id_returns_404(self):
         client = self._make_admin_client()
         sb = MagicMock()
-        # select step returns empty list → 404
-        (sb.table.return_value
-           .select.return_value
-           .eq.return_value
-           .execute.return_value) = MagicMock(data=[])
+        sb.rpc.return_value.execute.return_value.data = {"ok": False, "code": "missing"}
         from app.core.dependencies import get_db
         from app.main import app
+
         app.dependency_overrides[get_db] = lambda: sb
 
         resp = client.patch(
@@ -341,24 +355,26 @@ class TestUpdateFeedbackStatus:
         )
         assert resp.status_code == 422
 
-    def test_all_three_valid_transitions(self):
-        """pending, in_progress, resolved all pass validation."""
-        for status in ("pending", "in_progress", "resolved"):
-            client = self._make_admin_client()
-            sb = MagicMock()
-            (sb.table.return_value
-               .update.return_value
-               .eq.return_value
-               .execute.return_value) = MagicMock(
-                   data=[{"id": "fb-1", "status": status, "content": "x", "page_url": "/"}]
-               )
-            from app.core.dependencies import get_db
-            from app.main import app
-            app.dependency_overrides[get_db] = lambda: sb
+    @pytest.mark.parametrize("status", ("pending", "in_progress", "resolved", "adopted"))
+    def test_all_supported_transitions(self, status):
+        client = self._make_admin_client()
+        sb = MagicMock()
+        sb.rpc.return_value.execute.return_value.data = {
+            "ok": True,
+            "changed": True,
+            "item": {"id": "fb-1", "status": status, "content": "x", "page_url": "/"},
+        }
+        from app.core.dependencies import get_db
+        from app.main import app
 
-            resp = client.patch(
-                "/admin/feedback/fb-1",
-                json={"status": status},
-                headers={"X-Admin-Secret": "test-admin-secret"},
-            )
-            assert resp.status_code == 200, f"status={status} should return 200"
+        app.dependency_overrides[get_db] = lambda: sb
+
+        resp = client.patch(
+            "/admin/feedback/fb-1",
+            json={"status": status},
+            headers={"X-Admin-Secret": "test-admin-secret"},
+        )
+        assert resp.status_code == 200, f"status={status} should return 200"
+
+        sb.rpc.assert_called_once_with("moderate_feedback", {"p_id": "fb-1", "p_status": status})
+        assert resp.json()["status"] == status

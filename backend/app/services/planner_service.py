@@ -1,42 +1,63 @@
-"""Planner service — 14-Day Exam Planner logic.
-
-Blueprint JSON schema (set by admin):
-{
-  "knowledge_points": [
-    {"id": "kp_1", "title": "...", "topic": "..."},
-    ...
-  ],
-  "papers": [
-    {"id": "paper_1", "title": "..."},
-    ...
-  ]
-}
-
-Plan generation:
-- remaining_days = max(1, (exam_date - today).days)
-- remaining_kps   = [kp not in done_kp_ids]
-- remaining_papers = [p not in done_paper_ids]
-- kps_per_day[i]   = ceil(remaining_kps / remaining_days) with last day getting the remainder
-- papers on days evenly distributed
-
-Returns list of DayPlan objects.
-"""
+"""Course study plans. Keep the student's schedule stable until the next local day."""
 
 from __future__ import annotations
 
-import math
-import logging
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from supabase import Client
 
-from app.core.exceptions import AppError, NotFoundError
-
-logger = logging.getLogger(__name__)
+from app.core.exceptions import AppError
 
 
-# ── Blueprint CRUD ─────────────────────────────────────────────────────────────
+def calendar_dates(
+    exam_at: str | None, zone_name: str = "UTC", now: datetime | None = None
+) -> tuple[date, date | None]:
+    """Use the same calendar as the student's device, including across DST transitions."""
+    try:
+        zone = ZoneInfo(zone_name)
+    except (ValueError, ZoneInfoNotFoundError):
+        raise AppError("Unknown time zone", 422) from None
+    today = (now or datetime.now(UTC)).astimezone(zone).date()
+    if not exam_at:
+        return today, None
+    try:
+        if len(exam_at) == 10:
+            return today, date.fromisoformat(exam_at)
+        moment = datetime.fromisoformat(exam_at)
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=UTC)
+        return today, moment.astimezone(zone).date()
+    except (ValueError, TypeError, OverflowError):
+        return today, None
+
+
+def _items(blueprint: dict, field: str, *, strict: bool) -> list[dict]:
+    rows = blueprint.get(field, [])
+    result = []
+    seen = set()
+    if not isinstance(rows, list):
+        if strict:
+            raise AppError(f"{field} must be an array", 422)
+        return result
+    for row in rows:
+        identifier = row.get("id") if isinstance(row, dict) else None
+        if (
+            type(identifier) not in (str, int)
+            or not str(identifier).strip()
+            or str(identifier) in seen
+            or not isinstance(row.get("title"), str)
+            or not row["title"].strip()
+            or (row.get("topic") is not None and not isinstance(row["topic"], str))
+        ):
+            if strict:
+                raise AppError(f"{field} requires unique identifiers and valid titles", 422)
+            continue
+        seen.add(str(identifier))
+        result.append({**row, "id": str(identifier)})
+    return result
+
 
 def get_blueprint(supabase: Client, course_id: str) -> dict[str, Any] | None:
     resp = (
@@ -50,31 +71,26 @@ def get_blueprint(supabase: Client, course_id: str) -> dict[str, Any] | None:
 
 
 def upsert_blueprint(supabase: Client, course_id: str, blueprint: dict[str, Any]) -> dict[str, Any]:
-    now = datetime.now(timezone.utc).isoformat()
-    # Try update first, then insert
-    existing = get_blueprint(supabase, course_id)
-    if existing:
-        supabase.table("planner_blueprints").update(
-            {"blueprint": blueprint, "updated_at": now}
-        ).eq("course_id", course_id).execute()
-        fetch = (
-            supabase.table("planner_blueprints")
-            .select("id, course_id, blueprint, updated_at")
-            .eq("course_id", course_id)
-            .limit(1)
-            .execute()
+    if not {"knowledge_points", "papers"}.intersection(blueprint):
+        raise AppError("Provide knowledge_points or papers", 422)
+    for field in ("knowledge_points", "papers"):
+        _items(blueprint, field, strict=True)
+    row = (
+        supabase.table("planner_blueprints")
+        .upsert(
+            {
+                "course_id": course_id,
+                "blueprint": blueprint,
+                "updated_at": datetime.now(UTC).isoformat(),
+            },
+            on_conflict="course_id",
         )
-        return fetch.data[0]
-    else:
-        resp = supabase.table("planner_blueprints").insert({
-            "course_id": course_id,
-            "blueprint": blueprint,
-            "created_at": now,
-            "updated_at": now,
-        }).execute()
-        if not resp.data:
-            raise AppError("Failed to save blueprint")
-        return resp.data[0]
+        .execute()
+        .data
+    )
+    if not row:
+        raise AppError("Unable to verify the saved study plan", 503)
+    return row[0]
 
 
 def delete_blueprint(supabase: Client, course_id: str) -> None:
@@ -83,21 +99,24 @@ def delete_blueprint(supabase: Client, course_id: str) -> None:
 
 # ── Progress CRUD ──────────────────────────────────────────────────────────────
 
-def get_done_ids(supabase: Client, user_id: str, course_id: str) -> dict[str, set[str]]:
-    """Return {item_type -> set of done item_ids}."""
+
+def _completion_days(
+    supabase: Client, user_id: str, course_id: str, zone_name: str
+) -> dict[str, dict[str, date | None]]:
+    """Index checked tasks by type, id and the student's local completion date."""
     resp = (
         supabase.table("planner_progress")
-        .select("item_type, item_id")
+        .select("item_type, item_id, updated_at")
         .eq("user_id", user_id)
         .eq("course_id", course_id)
         .eq("done", True)
         .execute()
     )
-    result: dict[str, set[str]] = {"kp": set(), "paper": set()}
-    for row in (resp.data or []):
+    result: dict[str, dict[str, date | None]] = {"kp": {}, "paper": {}}
+    for row in resp.data or []:
         t = row["item_type"]
         if t in result:
-            result[t].add(row["item_id"])
+            result[t][row["item_id"]] = calendar_dates(row.get("updated_at"), zone_name)[1]
     return result
 
 
@@ -109,7 +128,7 @@ def toggle_item(
     item_id: str,
     done: bool,
 ) -> None:
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     # Upsert by unique (user_id, course_id, item_type, item_id)
     supabase.table("planner_progress").upsert(
         {
@@ -126,23 +145,19 @@ def toggle_item(
 
 # ── Plan generation ────────────────────────────────────────────────────────────
 
-def _distribute(items: list[Any], n_days: int) -> list[list[Any]]:
-    """Distribute items evenly across n_days, ceil distribution.
-    First days get ceil(total/n_days), last day gets the remainder.
-    """
-    if not items or n_days <= 0:
-        return [[] for _ in range(max(n_days, 0))]
-    total = len(items)
-    per_day = math.ceil(total / n_days)
-    buckets: list[list[Any]] = []
-    idx = 0
-    for day_i in range(n_days):
-        remaining_days = n_days - day_i
-        remaining_items = total - idx
-        count = math.ceil(remaining_items / remaining_days)
-        buckets.append(items[idx: idx + count])
-        idx += count
-    return buckets
+
+def _distribute(items: list[dict], days: int) -> list[list[dict]]:
+    """Balance work across days, putting any extra items on earlier days."""
+    if days <= 0:
+        return []
+    size, remainder = divmod(len(items), days)
+    groups = []
+    start = 0
+    for i in range(days):
+        end = start + size + (i < remainder)
+        groups.append(items[start:end])
+        start = end
+    return groups
 
 
 def generate_plan(
@@ -151,118 +166,63 @@ def generate_plan(
     course_id: str,
     exam_date: date | None,
     today: date | None = None,
+    zone_name: str = "UTC",
 ) -> dict[str, Any]:
-    """Generate the full exam plan for a user.
-
-    Returns:
-    {
-      "blueprint_exists": bool,
-      "exam_date": ISO str | null,
-      "today": ISO str,
-      "total_days": int,
-      "remaining_days": int,
-      "elapsed_days": int,
-      "stats": {
-        "total_kp": int, "done_kp": int,
-        "total_paper": int, "done_paper": int,
-      },
-      "days": [
+    today = today or calendar_dates(None, zone_name)[0]
+    row = get_blueprint(supabase, course_id)
+    raw = (row or {}).get("blueprint")
+    blueprint = raw if isinstance(raw, dict) else {}
+    progress = (
+        _completion_days(supabase, user_id, course_id, zone_name)
+        if row
+        else {"kp": {}, "paper": {}}
+    )
+    delta = (exam_date - today).days if exam_date else 0
+    remaining = max(1, delta) if exam_date else 0
+    total = remaining if row else 0
+    stats = {}
+    scheduled = {}
+    completed = {}
+    for kind, field in (("kp", "knowledge_points"), ("paper", "papers")):
+        items = _items(blueprint, field, strict=False)
+        # Retired blueprint IDs stay in history, but cannot inflate current progress.
+        dates = progress[kind]
+        previous = []
+        scheduled_today = []
+        count = 0
+        for item in items:
+            checked = item["id"] in dates
+            count += int(checked)
+            entry = {**item, "done": checked}
+            # Include today's checks in the original allocation. Refreshing mid-session
+            # must neither replace the checked tasks with new work nor double-count them.
+            if checked and (not total or dates[item["id"]] != today):
+                previous.append(entry)
+            else:
+                scheduled_today.append(entry)
+        stats[f"total_{kind}"] = len(items)
+        stats[f"done_{kind}"] = count
+        completed[field] = previous
+        scheduled[field] = _distribute(scheduled_today, total)
+    days = [
         {
-          "day_number": int,         # 1-based from today
-          "date": ISO str,
-          "is_today": bool,
-          "is_past": bool,
-          "knowledge_points": [...],
-          "papers": [...],
-        },
-        ...
-      ]
-    }
-    """
-    if today is None:
-        today = date.today()
-
-    blueprint_row = get_blueprint(supabase, course_id)
-    if not blueprint_row:
-        return {
-            "blueprint_exists": False,
-            "exam_date": exam_date.isoformat() if exam_date else None,
-            "today": today.isoformat(),
-            "total_days": 0,
-            "remaining_days": 0,
-            "elapsed_days": 0,
-            "stats": {"total_kp": 0, "done_kp": 0, "total_paper": 0, "done_paper": 0},
-            "days": [],
-        }
-
-    blueprint = blueprint_row["blueprint"]
-    all_kps: list[dict] = blueprint.get("knowledge_points", [])
-    all_papers: list[dict] = blueprint.get("papers", [])
-
-    done = get_done_ids(supabase, user_id, course_id)
-    done_kp_ids = done["kp"]
-    done_paper_ids = done["paper"]
-
-    # Mark done status into all items
-    for kp in all_kps:
-        kp["done"] = kp["id"] in done_kp_ids
-    for paper in all_papers:
-        paper["done"] = paper["id"] in done_paper_ids
-
-    if exam_date is None:
-        # No exam date — return blueprint with progress but no day plan
-        return {
-            "blueprint_exists": True,
-            "exam_date": None,
-            "today": today.isoformat(),
-            "total_days": 0,
-            "remaining_days": 0,
-            "elapsed_days": 0,
-            "stats": {
-                "total_kp": len(all_kps),
-                "done_kp": len(done_kp_ids),
-                "total_paper": len(all_papers),
-                "done_paper": len(done_paper_ids),
-            },
-            "days": [],
-        }
-
-    delta = (exam_date - today).days
-    remaining_days = max(1, delta)
-    elapsed_days = max(0, -delta) if delta < 0 else 0
-
-    # Only remaining (not done) items get distributed
-    remaining_kps = [kp for kp in all_kps if not kp["done"]]
-    remaining_papers = [p for p in all_papers if not p["done"]]
-
-    kp_buckets = _distribute(remaining_kps, remaining_days)
-    paper_buckets = _distribute(remaining_papers, remaining_days)
-
-    days = []
-    from datetime import timedelta
-    for i in range(remaining_days):
-        day_date = today + timedelta(days=i)
-        days.append({
             "day_number": i + 1,
-            "date": day_date.isoformat(),
-            "is_today": day_date == today,
-            "is_past": day_date < today,
-            "knowledge_points": kp_buckets[i] if i < len(kp_buckets) else [],
-            "papers": paper_buckets[i] if i < len(paper_buckets) else [],
-        })
-
+            "date": (today + timedelta(days=i)).isoformat(),
+            "is_today": i == 0,
+            "is_past": False,
+            "knowledge_points": scheduled["knowledge_points"][i],
+            "papers": scheduled["papers"][i],
+        }
+        for i in range(total)
+    ]
     return {
-        "blueprint_exists": True,
-        "exam_date": exam_date.isoformat(),
+        "blueprint_exists": bool(row),
+        "exam_date": exam_date.isoformat() if exam_date else None,
         "today": today.isoformat(),
-        "total_days": remaining_days,
-        "remaining_days": remaining_days,
-        "elapsed_days": elapsed_days,
-        "stats": {
-            "total_kp": len(all_kps),
-            "done_kp": len(done_kp_ids),
-            "total_paper": len(all_papers),
-            "done_paper": len(done_paper_ids),
-        },
+        "total_days": total,
+        "remaining_days": remaining,
+        "elapsed_days": max(0, -delta),
+        "stats": stats,
         "days": days,
+        "completed": completed,
     }

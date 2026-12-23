@@ -1,0 +1,39 @@
+.notes-window .bn-container {
+  --bn-colors-editor-background: var(--paper);
+  --bn-colors-editor-text: var(--ink);
+  --bn-colors-menu-background: var(--elevated);
+  --bn-colors-menu-text: var(--ink);
+  --bn-colors-hovered-background: var(--surface);
+  --bn-colors-hovered-text: var(--ink);
+  --bn-font-family: var(--system);
+  font-family: var(--system);
+  min-height: 100%;
+}
+.notes-window .bn-editor {
+  font: 400 16px/1.7 var(--system);
+  padding-inline: 47px 20px;
+  min-height: 320px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--paper);
+}
+.notes-window .bn-editor h1,
+.notes-window .bn-editor h2 {
+  letter-spacing: -0.03em;
+  font-weight: 670;
+}
+.notes-window .bn-editor [data-content-type='paragraph'] {
+  min-height: 29px;
+}
+.notes-window .bn-side-menu {
+  gap: 0px;
+}
+@media (max-width: 560px) {
+  .notes-window .bn-editor {
+    padding-inline: 38px 10px;
+  }
+  .notes-window .bn-side-menu {
+    transform: scale(0.85);
+    transform-origin: right center;
+  }
+}

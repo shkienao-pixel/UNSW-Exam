@@ -1,10 +1,12 @@
 """Protocol interfaces for the AI Execution Harness components."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     from supabase import Client
+
     from app.harness.types import GenerationRequest, GenerationResult, ResolvedContext
 
 

@@ -1,7 +1,6 @@
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ background: '#08080f', minHeight: '100vh' }}>
-      {children}
-    </div>
-  )
+import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
+export const metadata: Metadata = { title: '管理控制台', robots: { index: false, follow: false } }
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return children
 }

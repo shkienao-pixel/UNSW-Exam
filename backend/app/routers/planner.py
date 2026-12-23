@@ -12,27 +12,23 @@ Admin route:
 
 from __future__ import annotations
 
-import hmac
-import logging
-from datetime import date
-
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from supabase import Client
 
-from app.core.config import get_settings
-from app.core.dependencies import get_current_user, get_db
+from app.core.admin_access import require_manager
+from app.core.dependencies import get_current_user, get_db, require_member
 from app.services import planner_service
 
 router = APIRouter()
 admin_router = APIRouter()
-logger = logging.getLogger(__name__)
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
+
 class ToggleRequest(BaseModel):
-    item_type: str   # 'kp' | 'paper'
+    item_type: str  # 'kp' | 'paper'
     item_id: str
     done: bool
 
@@ -41,52 +37,29 @@ class BlueprintUpsertRequest(BaseModel):
     blueprint: dict
 
 
-# ── Admin auth ────────────────────────────────────────────────────────────────
-
-def _require_admin(
-    request: Request,
-    x_admin_secret: str = Header(default=""),
-) -> None:
-    from app.routers.admin import _check_admin_rate_limit, _record_admin_fail
-    ip = request.client.host if request.client else "unknown"
-    _check_admin_rate_limit(ip)
-    if not x_admin_secret or not any(
-        hmac.compare_digest(x_admin_secret, s) for s in get_settings().admin_secrets_set
-    ):
-        _record_admin_fail(ip)
-        logger.warning("Admin auth failure (planner) from IP=%s", ip)
-        raise HTTPException(status_code=403, detail="Forbidden")
-
-
 # ── User endpoints ────────────────────────────────────────────────────────────
+
 
 @router.get("/planner")
 def get_plan(
     course_id: str,
+    time_zone: str = "UTC",
     current_user: dict = Depends(get_current_user),
     db: Client = Depends(get_db),
 ) -> dict:
     """Generate the user's exam plan for this course."""
     # Get exam date from course
-    resp = (
-        db.table("courses")
-        .select("exam_date")
-        .eq("id", course_id)
-        .limit(1)
-        .execute()
+    resp = db.table("courses").select("exam_date").eq("id", course_id).limit(1).execute()
+    today, exam_date = planner_service.calendar_dates(
+        resp.data[0].get("exam_date") if resp.data else None, time_zone
     )
-    exam_date: date | None = None
-    if resp.data and resp.data[0].get("exam_date"):
-        try:
-            exam_date = date.fromisoformat(resp.data[0]["exam_date"][:10])
-        except (ValueError, TypeError):
-            pass
-
     return planner_service.generate_plan(
         supabase=db,
         user_id=current_user["id"],
         course_id=course_id,
         exam_date=exam_date,
+        today=today,
+        zone_name=time_zone,
     )
 
 
@@ -94,7 +67,7 @@ def get_plan(
 def toggle_item(
     course_id: str,
     body: ToggleRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_member),
     db: Client = Depends(get_db),
 ) -> dict:
     if body.item_type not in ("kp", "paper"):
@@ -112,11 +85,12 @@ def toggle_item(
 
 # ── Admin endpoints ───────────────────────────────────────────────────────────
 
+
 @admin_router.get("/planner/{course_id}")
 def admin_get_blueprint(
     course_id: str,
     db: Client = Depends(get_db),
-    _: None = Depends(_require_admin),
+    _: None = Depends(require_manager),
 ) -> dict:
     bp = planner_service.get_blueprint(db, course_id)
     if bp is None:
@@ -129,7 +103,7 @@ def admin_upsert_blueprint(
     course_id: str,
     body: BlueprintUpsertRequest,
     db: Client = Depends(get_db),
-    _: None = Depends(_require_admin),
+    _: None = Depends(require_manager),
 ) -> dict:
     return planner_service.upsert_blueprint(db, course_id, body.blueprint)
 
@@ -138,7 +112,7 @@ def admin_upsert_blueprint(
 def admin_delete_blueprint(
     course_id: str,
     db: Client = Depends(get_db),
-    _: None = Depends(_require_admin),
+    _: None = Depends(require_manager),
 ) -> dict:
     planner_service.delete_blueprint(db, course_id)
     return {"ok": True}

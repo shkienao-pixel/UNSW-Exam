@@ -14,6 +14,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+    invite_code: str | None = None
 
 
 class RefreshRequest(BaseModel):
@@ -29,6 +30,7 @@ class TokenResponse(BaseModel):
 
 class RegisterResponse(BaseModel):
     """注册接口响应：需要邮箱验证时返回 otp_sent，否则直接返回 token。"""
+
     status: str  # "ok" | "otp_sent"
     email: str | None = None
     # 直接登录时才有以下字段
@@ -67,3 +69,4 @@ class MessageResponse(BaseModel):
 class UserOut(BaseModel):
     id: str
     email: str
+    is_guest: bool = False

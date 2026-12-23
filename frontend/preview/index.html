@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Exam Master · 本机预览</title>
+    <link rel="icon" href="/mark.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light dark;
+        --bar: #202126;
+        --muted: #b8bbc4;
+        --page: #e7e9ee;
+        --ring: #72b1ff;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
+      }
+      body {
+        height: 100vh;
+        height: 100dvh;
+        margin: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: var(--page);
+        overflow: hidden;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 6px 14px;
+        min-height: 47px;
+        background: var(--bar);
+        color: #fff;
+        font-size: 12px;
+      }
+      strong {
+        font-weight: 550;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        white-space: nowrap;
+      }
+      strong::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 100%;
+        background: #78daa1;
+      }
+      small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      nav {
+        background: #35363d;
+        border-radius: 11px;
+        display: flex;
+        gap: 2px;
+        padding: 3px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        padding: 6px 13px;
+        min-height: 30px;
+        border-radius: 8px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      #jump {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        width: 100%;
+        background: #35363d;
+        padding: 6px 8px;
+        max-width: 130px;
+        text-overflow: ellipsis;
+        color-scheme: dark;
+      }
+      button:hover {
+        background: #434550;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      button[aria-pressed='true'] {
+        background: #62646d;
+      }
+      aside {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      aside button {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 8px;
+      }
+      svg {
+        width: 17px;
+        height: 17px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.65;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      main {
+        display: grid;
+        place-items: center;
+        min-width: 0;
+        min-height: 0;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        min-width: 0;
+        min-height: 0;
+        background: white;
+      }
+      main.phone {
+        padding: 14px;
+      }
+      main.phone iframe {
+        width: min(390px, 100%);
+        height: min(844px, 100%);
+        box-shadow:
+          0 0 0 6px #1a1b1c,
+          0 18px 36px #1a1b1c24;
+        border-radius: 29px;
+      }
+      dialog {
+        max-width: min(340px, 90vw);
+        padding: 22px 24px;
+        border: none;
+        border-radius: 21px;
+        font-size: 14px;
+      }
+      dialog::backdrop {
+        background: #07091363;
+        backdrop-filter: blur(6px);
+      }
+      dialog p {
+        line-height: 1.6;
+        margin: 0 0 20px;
+      }
+      dialog form {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      dialog button {
+        background: #7772;
+      }
+      dialog button:hover {
+        background: #7774;
+      }
+      dialog button[value='reset'] {
+        background: #006ada;
+        color: white;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #111214;
+        }
+        iframe {
+          background: #101114;
+        }
+      }
+      @media (max-width: 940px) {
+        small {
+          display: none;
+        }
+        header {
+          gap: 10px;
+        }
+        aside span {
+          display: none;
+        }
+      }
+      @media (max-width: 655px) {
+        header {
+          gap: 6px;
+          padding: 5px 8px;
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+        nav button {
+          padding: 5px 9px;
+        }
+        strong {
+          font-size: 11px;
+        }
+        aside {
+          gap: 0;
+        }
+        aside button {
+          padding: 6px;
+        }
+        #jump {
+          max-width: 92px;
+        }
+        #phone {
+          display: none;
+        }
+      }
+      @media (max-width: 455px) {
+        header {
+          display: grid;
+          grid-template-columns: auto auto minmax(0, 1fr);
+          gap: 5px 8px;
+        }
+        strong {
+          grid-column: 1/3;
+        }
+        aside {
+          grid-row: 1;
+          grid-column: 3;
+        }
+        nav {
+          grid-row: 2;
+          grid-column: 1/3;
+        }
+        nav button {
+          padding: 6px 15px;
+        }
+        #jump {
+          grid-row: 2;
+          grid-column: 3;
+          max-width: 100%;
+        }
+        small {
+          font-size: 11px;
+          display: inline;
+        }
+        #theme span,
+        #reset span {
+          display: inline;
+        }
+        #theme svg,
+        #reset svg {
+          width: 15px;
+        }
+      }
+      @media (max-width: 364px) {
+        nav button {
+          padding: 5px 9px;
+        }
+        #theme span,
+        #reset span {
+          display: none;
+        }
+      }
+      #modules {
+        width: min(490px, calc(100% - 28px));
+        padding: 22px;
+        border-radius: 24px;
+        max-height: 90dvh;
+        border: 1px solid #7772;
+      }
+      #modules > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 20px;
+      }
+      #modules h2 {
+        font-size: 13px;
+        opacity: 0.8;
+        font-weight: 500;
+        margin: 14px 0 8px;
+      }
+      #modules section {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+      }
+      #modules button {
+        font-size: 14px;
+        min-height: 40px;
+        border-radius: 13px;
+        white-space: normal;
+      }
+      #modules #close-modules {
+        padding: 0;
+        min-height: 30px;
+        width: 30px;
+        font-size: 22px;
+        border-radius: 50%;
+      }
+      #modules section button:is(:hover, :focus-visible) {
+        background: #0066c9;
+        color: white;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #modules[open] {
+          animation: present 0.34s cubic-bezier(0.16, 0.85, 0.32, 1.18);
+        }
+        @keyframes present {
+          from {
+            opacity: 0;
+            transform: translateY(30px) scale(0.89);
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header aria-label="预览工具">
+      <strong>本机样例 <small>请勿输入真实信息</small></strong>
+      <nav aria-label="选择角色">
+        <button data-mode="home" aria-pressed="true">首页</button>
+        <button data-mode="student" aria-pressed="false">学生</button>
+        <button data-mode="admin" aria-pressed="false" title="预览密钥 demo">管理</button>
+      </nav>
+      <button id="jump" aria-haspopup="dialog" aria-label="跳到模块">
+        跳到模块
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M4 6l4 4 4-4"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <aside>
+        <button id="phone" aria-label="模拟手机宽度" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <rect x="5.5" y="2" width="13" height="20" rx="3" />
+            <path d="M11 19h2" /></svg
+          ><span>手机</span>
+        </button>
+        <button id="theme" title="切换预览明暗" aria-label="切换预览明暗">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" /></svg
+          ><span>明暗</span>
+        </button>
+        <button id="reset" aria-label="还原样例">
+          <svg viewBox="0 0 24 24"><path d="M3.5 11a8.5 8.5 0 1 1 2 7M3.5 5v6h6" /></svg><span>还原</span>
+        </button>
+      </aside>
+    </header>
+    <main><iframe title="Exam Master 交互预览" allow="clipboard-write"></iframe></main>
+    <dialog aria-label="还原样例">
+      <p>还原四门样例课程？本次预览中的笔记、答题和管理操作会被清除。</p>
+      <form method="dialog"><button value="cancel">取消</button><button value="reset">还原</button></form>
+    </dialog>
+    <dialog id="modules" aria-label="跳到模块">
+      <div><b>跳到模块</b><button type="button" aria-label="关闭" id="close-modules">×</button></div>
+      <h2>学生视角</h2>
+      <section>
+        <button type="button" data-page="dashboard">课程总览</button>
+        <button type="button" data-page="library">资料库 · 全部课程</button>
+        <button type="button" data-page="resources">课程资料库</button>
+        <button type="button" data-page="flashcards">闪卡自测</button>
+        <button type="button" data-page="quiz">真题与模拟考</button>
+        <button type="button" data-page="practice">随堂练习</button>
+        <button type="button" data-page="notes-and-mistakes">课程错题</button>
+        <button type="button" data-page="planner">考试计划</button>
+        <button type="button" data-page="course-summary">知识摘要</button>
+        <button type="button" data-page="outline">复习大纲</button>
+        <button type="button" data-page="classroom">互动课堂</button>
+        <button type="button" data-page="lesson">课堂播放</button>
+        <button type="button" data-page="mistakes">全部错题</button>
+        <button type="button" data-page="credits">积分明细</button>
+      </section>
+      <h2>账号</h2>
+      <section>
+        <button type="button" data-page="guest">访客体验</button>
+        <button type="button" data-page="login">登录页</button>
+        <button type="button" data-page="register">注册页</button>
+        <button type="button" data-page="forgot-password">找回密码</button>
+      </section>
+    </dialog>
+    <script>
+      const $ = (selector) => document.querySelector(selector)
+      const frame = $('iframe'),
+        jump = $('#jump')
+      let mode = 'home',
+        adminSignIn = false
+      const buttons = document.querySelectorAll('[data-mode]')
+      function openPage(role, route) {
+        mode = role
+        adminSignIn = role === 'admin'
+        for (const button of buttons)
+          button.setAttribute('aria-pressed', String(button.dataset.mode === role))
+        for (const k of ['exam_session', 'refresh_token', 'access_token', 'user_role'])
+          localStorage.removeItem(k)
+        if (!localStorage.getItem('ui_lang')) localStorage.setItem('ui_lang', 'zh')
+        if (role === 'student' || role === 'guest') {
+          for (const key of ['access_token', 'refresh_token']) localStorage.setItem(key, 'preview-' + role)
+          if (role === 'guest') localStorage.setItem('user_role', 'guest')
+        }
+        frame.src = route || { home: '/', student: '/dashboard', admin: '/admin', guest: '/dashboard' }[role]
+      }
+      for (const b of buttons)
+        b.onclick = () => {
+          openPage(b.dataset.mode)
+        }
+      function scheme() {
+        const value = dark ? 'dark' : 'light'
+        frame.style.colorScheme = value
+        if (frame.contentDocument) {
+          const style = frame.contentDocument.documentElement.style
+          style.colorScheme = value
+          // Next also emits a fallback for light-dark() in the compiled CSS.
+          style.setProperty('--lightningcss-dark', dark ? 'initial' : ' ')
+          style.setProperty('--lightningcss-light', dark ? ' ' : 'initial')
+        }
+        $('#theme').setAttribute('aria-pressed', String(dark))
+      }
+      frame.addEventListener('load', () => {
+        scheme()
+        if (!adminSignIn || frame.contentWindow.location.pathname !== '/admin') return
+        adminSignIn = false
+        let n = 0
+        const fill = () => {
+          if (mode !== 'admin' || n++ > 40) return
+          const doc = frame.contentDocument,
+            input = doc.querySelector('form input[type=password]')
+          if (!input) return setTimeout(fill, 90)
+          if (input.value && input.value !== 'demo') return
+          const w = frame.contentWindow
+          Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(input, 'demo')
+          input.dispatchEvent(new w.Event('input', { bubbles: true }))
+          const submit = input.form.querySelector('button[type=submit]')
+          if (submit.disabled) return setTimeout(fill, 90)
+          submit.click()
+        }
+        setTimeout(fill, 80)
+      })
+      const modules = $('#modules')
+      const pages = Array.from(modules.querySelectorAll('button[data-page]'), (b) => b.dataset.page)
+      jump.onclick = () => modules.showModal()
+      $('#close-modules').onclick = () => modules.close()
+      modules.onclick = (e) => {
+        const item = e.target.closest('[data-page]')
+        if (item) {
+          modules.close()
+          visit(item.dataset.page)
+        } else if (e.target === modules) {
+          const r = modules.getBoundingClientRect()
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+            modules.close()
+        }
+      }
+      function visit(page) {
+        if (page === 'admin') return openPage('admin')
+        if (!pages.includes(page)) return openPage('home')
+        if (page === 'guest') openPage('guest')
+        else if (['login', 'register', 'forgot-password'].includes(page)) openPage('home', '/' + page)
+        else if (['dashboard', 'credits', 'mistakes', 'library'].includes(page))
+          openPage('student', '/' + page)
+        else if (page === 'outline') openPage('student', '/courses/vision?view=course-summary&mode=outline')
+        else if (page === 'lesson') openPage('student', '/classroom/lesson-vision')
+        else
+          openPage('student', '/courses/vision?view=' + (page === 'practice' ? 'quiz&mode=practice' : page))
+      }
+      $('#phone').onclick = (e) =>
+        e.currentTarget.setAttribute('aria-pressed', String($('main').classList.toggle('phone')))
+      let dark = matchMedia('(prefers-color-scheme: dark)').matches
+      $('#theme').onclick = () => {
+        dark = !dark
+        scheme()
+      }
+      const confirmBox = $('dialog')
+      $('#reset').onclick = () => {
+        confirmBox.returnValue = ''
+        confirmBox.showModal()
+      }
+      confirmBox.onclose = async () => {
+        if (confirmBox.returnValue !== 'reset') return
+        frame.src = 'about:blank'
+        const response = await fetch('/__preview/reset', { method: 'POST' })
+        if (!response.ok) return location.reload()
+        for (const store of [sessionStorage, localStorage]) {
+          for (const name of Object.keys(store))
+            if (/^(exam:|checkout:student$|floating_ask_|note_float_)/.test(name)) store.removeItem(name)
+        }
+        openPage('home')
+      }
+      visit(new URLSearchParams(location.search).get('page'))
+    </script>
+  </body>
+</html>

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal, Optional, get_args
 
 from pydantic import BaseModel, Field
 
@@ -16,13 +16,15 @@ from pydantic import BaseModel, Field
 # other      → 其他
 DocType = Literal["lecture", "tutorial", "revision", "past_exam", "assignment", "other"]
 
+VALID_DOC_TYPES = frozenset(get_args(DocType))
+
 _DOC_TYPE_LABELS: dict[str, str] = {
-    "lecture":    "讲义",
-    "tutorial":   "辅导/Lab",
-    "revision":   "复习总结",
-    "past_exam":  "往年考题",
+    "lecture": "讲义",
+    "tutorial": "辅导/Lab",
+    "revision": "复习总结",
+    "past_exam": "往年考题",
     "assignment": "作业/Project",
-    "other":      "其他",
+    "other": "其他",
 }
 
 
@@ -59,7 +61,14 @@ class ArtifactOut(BaseModel):
     reject_reason: str | None = None
     uploaded_by: str | None = None
     is_locked: bool = False
+    week: int | None = None
     created_at: datetime
+
+
+class AdminArtifactOut(ArtifactOut):
+    """Only reviewers need extraction status."""
+
+    extraction_status: str | None = None
 
 
 class ScopeSetCreate(BaseModel):

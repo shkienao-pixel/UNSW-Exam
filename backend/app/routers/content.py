@@ -14,13 +14,14 @@ from supabase import Client
 
 from app.core.dependencies import get_current_user, get_db
 from app.core.exceptions import AppError
-from app.services.artifact_service import download_artifact_bytes, filter_accessible_artifact_ids
-from app.services.course_service import (
-    get_course,
-    get_scope_set,
-    list_artifacts,
-    list_artifacts_by_ids,
+from app.services.artifact_service import (
+    download_artifact_bytes,
+    filter_accessible_artifact_ids,
+    get_all_accessible_artifact_ids,
 )
+from app.services.course_files import list_artifacts_by_ids
+from app.services.course_scopes import get_scope_set
+from app.services.course_service import get_course
 from app.services.text_extractor import extract_text
 
 router = APIRouter()
@@ -42,24 +43,20 @@ def get_course_content(
     get_course(supabase, course_id)
 
     # Resolve which artifacts to use
+    user_id = current_user["id"]
     if artifact_ids:
-        ids = [int(x) for x in artifact_ids.split(",") if x.strip().isdigit()]
-        # 仅保留当前用户可访问的（自己上传 或 已解锁），防止绕过付费机制
-        ids = filter_accessible_artifact_ids(supabase, current_user["id"], ids)
-        artifacts = list_artifacts_by_ids(supabase, current_user["id"], course_id, ids)
-    elif scope_set_id:
-        scope = get_scope_set(supabase, current_user["id"], scope_set_id)
-        item_ids = scope.get("artifact_ids") or []
-        if item_ids:
-            # scope set 内也可能含未解锁文件，过滤后再取内容
-            item_ids = filter_accessible_artifact_ids(supabase, current_user["id"], item_ids)
-            artifacts = list_artifacts_by_ids(supabase, current_user["id"], course_id, item_ids)
+        requested = [int(x.strip()) for x in artifact_ids.split(",") if x.strip().isdecimal()]
+        ids = filter_accessible_artifact_ids(supabase, user_id, requested)
+    elif scope_set_id is not None:
+        scope = get_scope_set(supabase, user_id, scope_set_id, course_id)
+        if scope["is_default"] and not scope["artifact_ids"]:
+            ids = get_all_accessible_artifact_ids(supabase, user_id, course_id)
         else:
-            artifacts = list_artifacts(supabase, current_user["id"], course_id, status="approved")
+            ids = filter_accessible_artifact_ids(supabase, user_id, scope["artifact_ids"])
     else:
-        artifacts = list_artifacts(supabase, current_user["id"], course_id, status="approved")
+        ids = get_all_accessible_artifact_ids(supabase, user_id, course_id)
+    artifacts = list_artifacts_by_ids(supabase, user_id, course_id, ids)
 
-    # Filter to approved only
     artifacts = [a for a in artifacts if a.get("status") == "approved"]
 
     results = []
@@ -76,18 +73,20 @@ def get_course_content(
             try:
                 raw = download_artifact_bytes(supabase, storage_path)
                 text = extract_text(file_type, raw, art["file_name"])
-            except AppError as e:
-                text = f"[Download error: {e}]"
+            except AppError:
+                text = "[Content temporarily unavailable]"
         else:
             text = f"[No storage path for {art['file_name']}]"
 
         total_chars += len(text)
-        results.append({
-            "id": art["id"],
-            "name": art["file_name"],
-            "type": file_type,
-            "text": text,
-        })
+        results.append(
+            {
+                "id": art["id"],
+                "name": art["file_name"],
+                "type": file_type,
+                "text": text,
+            }
+        )
 
     return {
         "course_id": course_id,

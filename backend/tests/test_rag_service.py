@@ -1,4 +1,4 @@
-"""Tests for rag_service internal functions.
+"""Document chunking and material lookup tests.
 
 Covers:
   - _clean()  — all garbage patterns, whitespace normalization
@@ -10,23 +10,19 @@ Covers:
 
 from __future__ import annotations
 
-import sys
 import os
-
-import pytest
+import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-os.environ.setdefault("SUPABASE_URL",              "https://test.supabase.co")
-os.environ.setdefault("SUPABASE_ANON_KEY",         "test-anon")
-os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service")
-os.environ.setdefault("OPENAI_API_KEY",            "test-openai")
-os.environ.setdefault("ADMIN_SECRET",              "test-admin-secret")
 
-from app.services.rag_service import _clean, _chunk, _is_chinese, get_artifact_ids_by_doc_type
-
+from app.services.retrieval.catalog import get_artifact_ids_by_doc_type
+from app.services.retrieval.chunking import chunk_pages as _chunk
+from app.services.retrieval.chunking import clean_text as _clean
+from app.services.retrieval.chunking import is_chinese as _is_chinese
 
 # ── _clean() ─────────────────────────────────────────────────────────────────
+
 
 class TestClean:
     """Each garbage pattern in _GARBAGE must be stripped by _clean()."""
@@ -61,7 +57,7 @@ class TestClean:
         result = _clean(text)
         # standalone "UNSW" on its own line should be removed
         lines = result.splitlines()
-        assert "UNSW" not in [l.strip() for l in lines]
+        assert "UNSW" not in [line.strip() for line in lines]
 
     def test_empty_page_markers_removed(self):
         text = "[Page 1]\n[Page 2]\nContent"
@@ -149,6 +145,7 @@ class TestClean:
 
 # ── _chunk() ─────────────────────────────────────────────────────────────────
 
+
 def _chunk_texts(text: str) -> list[str]:
     """Helper: extract just the text parts from _chunk() tuples."""
     return [c for c, _ in _chunk(text)]
@@ -157,7 +154,9 @@ def _chunk_texts(text: str) -> list[str]:
 class TestChunk:
     def test_short_text_returns_single_chunk(self):
         # Must be >= _CHUNK_MIN (80 chars) to survive the filter
-        text = "This is a paragraph that is long enough to be kept as a single chunk by the chunker."
+        text = (
+            "This is a paragraph that is long enough to be kept as a single chunk by the chunker."
+        )
         chunks = _chunk_texts(text)
         assert len(chunks) == 1
         assert "long enough" in chunks[0]
@@ -173,7 +172,7 @@ class TestChunk:
 
         Each paragraph must be >= _CHUNK_MIN (80 chars) to survive the filter.
         """
-        para_a = "First paragraph " + "x" * 70   # 86 chars
+        para_a = "First paragraph " + "x" * 70  # 86 chars
         para_b = "Second paragraph " + "y" * 70  # 87 chars
         text = f"{para_a}\n\n{para_b}"
         chunks = _chunk_texts(text)
@@ -196,7 +195,7 @@ class TestChunk:
         appear as separate chunks (slide-boundary-aware chunking).
         """
         # 5 slides, each ~300 chars — each is a separate page group
-        slide = "word " * 60   # ~300 chars, ~90 tokens — fits one chunk each
+        slide = "word " * 60  # ~300 chars, ~90 tokens — fits one chunk each
         pages = "\n".join(f"[Page {i}]\n{slide}" for i in range(1, 6))
         chunks = _chunk_texts(pages)
         assert len(chunks) >= 2
@@ -215,7 +214,8 @@ class TestChunk:
 
     def test_no_chunk_shorter_than_min(self):
         """All returned chunks should be >= _CHUNK_MIN chars."""
-        from app.services.rag_service import _CHUNK_MIN
+        from app.services.retrieval.chunking import _CHUNK_MIN
+
         para = "Word " * 30  # ~150 chars
         text = "\n\n".join([para] * 10)
         chunks = _chunk_texts(text)
@@ -225,7 +225,7 @@ class TestChunk:
     def test_oversized_paragraph_hard_split(self):
         """A single slide > CHUNK_MAX tokens should produce at least one chunk."""
         # ~4000 chars with spaces so tokenizer sees many tokens
-        big_slide = ("Z word " * 600)  # ~4200 chars, ~1260 tokens
+        big_slide = "Z word " * 600  # ~4200 chars, ~1260 tokens
         pages = f"[Page 1]\n{big_slide}"
         chunks = _chunk_texts(pages)
         assert len(chunks) >= 1
@@ -233,7 +233,8 @@ class TestChunk:
 
     def test_oversized_paragraph_respects_chunk_max(self):
         """Very long slide should be split so each chunk <= CHUNK_MAX chars."""
-        from app.services.rag_service import _CHUNK_MAX
+        from app.services.retrieval.chunking import _CHUNK_MAX
+
         # Use real sentences (with . boundaries) so the sentence splitter can chunk them
         sentence = "This sentence has some words and ends with a period. "
         big_slide = sentence * 300  # ~15600 chars, ~4680 tokens — far exceeds 700 max
@@ -244,8 +245,9 @@ class TestChunk:
 
     def test_overlap_does_not_create_oversized_chunk(self):
         """Overlap + next sentences should not exceed hard max."""
-        from app.services.rag_service import _CHUNK_MAX
-        big_slide = ("sentence words here. " * 500)  # ~10500 chars
+        from app.services.retrieval.chunking import _CHUNK_MAX
+
+        big_slide = "sentence words here. " * 500  # ~10500 chars
         pages = f"[Page 1]\n{big_slide}"
         chunks = _chunk_texts(pages)
         assert len(chunks) >= 1
@@ -269,6 +271,7 @@ class TestChunk:
 
 
 # ── _is_chinese() ─────────────────────────────────────────────────────────────
+
 
 class TestIsChinese:
     def test_pure_chinese_returns_true(self):
@@ -314,20 +317,19 @@ class TestIsChinese:
 
 # ── get_artifact_ids_by_doc_type (edge cases) ─────────────────────────────────
 
+
 class TestGetArtifactIdsByDocTypeEdgeCases:
     """Edge cases not covered in test_rag_routing.py."""
 
     def _make_sb(self, rows):
         from unittest.mock import MagicMock
+
         sb = MagicMock()
         exec_mock = MagicMock()
         exec_mock.data = rows
-        (sb.table.return_value
-           .select.return_value
-           .eq.return_value
-           .eq.return_value
-           .in_.return_value
-           .execute.return_value) = exec_mock
+        (
+            sb.table.return_value.select.return_value.eq.return_value.eq.return_value.in_.return_value.execute.return_value
+        ) = exec_mock
         return sb
 
     def test_returns_list_of_ints(self):
@@ -339,21 +341,20 @@ class TestGetArtifactIdsByDocTypeEdgeCases:
     def test_none_data_treated_as_empty(self):
         """If .data is None (edge case), return empty list without error."""
         from unittest.mock import MagicMock
+
         sb = MagicMock()
         exec_mock = MagicMock()
         exec_mock.data = None
-        (sb.table.return_value
-           .select.return_value
-           .eq.return_value
-           .eq.return_value
-           .in_.return_value
-           .execute.return_value) = exec_mock
+        (
+            sb.table.return_value.select.return_value.eq.return_value.eq.return_value.in_.return_value.execute.return_value
+        ) = exec_mock
         result = get_artifact_ids_by_doc_type(sb, "c1", ["revision"])
         assert result == []
 
     def test_filters_approved_status_not_pending(self):
         """Must use status='approved', not 'pending' or other."""
-        from unittest.mock import MagicMock, call
+        from unittest.mock import MagicMock
+
         sb = MagicMock()
         exec_mock = MagicMock()
         exec_mock.data = []
@@ -370,15 +371,13 @@ class TestGetArtifactIdsByDocTypeEdgeCases:
     def test_course_id_passed_to_query(self):
         """course_id must be used as a filter, not ignored."""
         from unittest.mock import MagicMock
+
         sb = MagicMock()
         exec_mock = MagicMock()
         exec_mock.data = []
-        (sb.table.return_value
-           .select.return_value
-           .eq.return_value
-           .eq.return_value
-           .in_.return_value
-           .execute.return_value) = exec_mock
+        (
+            sb.table.return_value.select.return_value.eq.return_value.eq.return_value.in_.return_value.execute.return_value
+        ) = exec_mock
 
         get_artifact_ids_by_doc_type(sb, "specific-course-id", ["lecture"])
         # First eq call must filter by course_id

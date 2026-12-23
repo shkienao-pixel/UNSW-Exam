@@ -1,0 +1,66 @@
+.reading-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 100px;
+  background: var(--surface);
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 560;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    transform 0.2s;
+}
+.reading-switch:hover {
+  background: var(--blue-soft);
+}
+.reading-switch:active {
+  transform: scale(0.95);
+}
+.reading-switch[aria-pressed='true'] {
+  color: white;
+  background: var(--action);
+}
+.reading-line {
+  display: block;
+  text-align: inherit;
+  font-size: clamp(13px, 0.87em, 18px);
+  font-weight: 450;
+  line-height: 1.52;
+  letter-spacing: normal;
+  margin-top: 0.28em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.reading-line:empty {
+  margin: 0;
+  height: 1px;
+}
+.reading-line[lang] {
+  animation: reading-in 0.25s ease-out;
+}
+.reading-line .readable {
+  color: inherit;
+  font-size: inherit;
+}
+@keyframes reading-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading-line[lang] {
+    animation: none;
+  }
+  .reading-switch:active {
+    transform: none;
+  }
+}

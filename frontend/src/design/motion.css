@@ -1,0 +1,77 @@
+.brand-mark {
+  display: grid;
+  flex: none;
+  position: relative;
+  isolation: isolate;
+  transform-origin: 50% 65%;
+}
+.brand-mark img {
+  display: block;
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-mark {
+    animation: brand-unfold 0.95s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  .brand-mark::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 36%, #fff9 49%, transparent 62%) 120% 50% / 280% 100%
+      no-repeat;
+    -webkit-mask: url('/mark.svg') center/contain no-repeat;
+    mask: url('/mark.svg') center/contain no-repeat;
+    animation: ribbon-glint 1s 0.36s ease-out backwards;
+  }
+  .brand:hover .brand-mark img,
+  a:focus-visible .brand-mark img {
+    animation: brand-toss 0.82s cubic-bezier(0.2, 0.78, 0.2, 1) both;
+  }
+  .brand:hover .brand-mark::after,
+  a:focus-visible .brand-mark::after {
+    animation: ribbon-glint-back 0.92s ease-in-out both;
+  }
+}
+@keyframes brand-unfold {
+  from {
+    clip-path: inset(0 100% 0 0);
+    transform: perspective(110px) rotateY(-58deg) rotateZ(-21deg) translateY(12%) scale(0.67);
+  }
+  58% {
+    clip-path: inset(0);
+    transform: perspective(110px) rotateY(12deg) rotateZ(6deg) translateY(-6%) scale(1.12);
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+  }
+}
+@keyframes ribbon-glint {
+  from {
+    background-position: 125% 0;
+  }
+  to {
+    background-position: -24% 0;
+  }
+}
+@keyframes ribbon-glint-back {
+  from {
+    background-position: -24% 0;
+  }
+  to {
+    background-position: 125% 0;
+  }
+}
+@keyframes brand-toss {
+  0%,
+  100% {
+    transform: perspective(110px) rotateY(0) rotateZ(0);
+  }
+  30% {
+    transform: perspective(110px) rotateY(-24deg) rotateZ(-12deg) translateY(-11%) scale(1.14);
+  }
+  65% {
+    transform: perspective(110px) rotateY(13deg) rotateZ(6deg) translateY(2%) scale(1.03);
+  }
+}

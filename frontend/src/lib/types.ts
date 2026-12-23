@@ -6,6 +6,7 @@ export interface TokenResponse {
 }
 
 export interface User {
+  is_guest?: boolean
   id: string
   email: string
 }
@@ -45,12 +46,15 @@ export interface Artifact {
   course_id: string
   file_name: string
   file_hash: string
-  file_path: string
+  file_path: string | null
   file_type: string
   doc_type: DocType
   status: 'pending' | 'approved' | 'rejected'
-  storage_url?: string
+  storage_url?: string | null
+  storage_path?: string | null
+  reject_reason?: string | null
   is_locked?: boolean
+  week?: number | null
   uploaded_by?: string
   created_at: string
 }
@@ -87,34 +91,11 @@ export interface QuizQuestion {
   explanation?: string
 }
 
-export interface Flashcard {
-  id: string
-  deck_id: string
-  card_type: 'mcq' | 'knowledge'
-  front: { text?: string; question?: string }
-  back: { text?: string; answer?: string; explanation?: string }
-  stats: { reviews?: number; correct?: number }
-}
-
-export interface Mistake {
-  id: number
-  flashcard_id: string
-  status: 'active' | 'mastered' | 'archived'
-  wrong_count: number
-  last_wrong_at: string
-  added_at: string
-}
-
 export interface GenerateBody {
   scope_set_id?: number
   artifact_ids?: number[]
-  prompt_extras?: string
-}
-
-export interface MetricsSummary {
-  total_operations: number
-  by_operation: Record<string, number>
-  avg_elapsed_s: number
+  num_questions?: number
+  exclude_topics?: string[]
 }
 
 export interface AskSource {
@@ -173,6 +154,7 @@ export interface ReviewNodeUpdate {
 }
 
 export interface OutlineNodeData {
+  translations?: { en: string; zh: string }
   id: string
   title: string
   level: number
@@ -396,5 +378,6 @@ export interface PlannerPlan {
   elapsed_days: number
   stats: PlannerStats
   days: PlannerDay[]
+  completed?: Pick<PlannerDay, 'knowledge_points' | 'papers'>
 }
 

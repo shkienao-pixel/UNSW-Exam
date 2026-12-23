@@ -1,0 +1,329 @@
+.btn,
+.tool,
+.action-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.25;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.btn {
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 10px 18px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+}
+.btn:hover:not(:disabled),
+.tool:hover:not(:disabled) {
+  background: var(--hover);
+}
+.btn.primary {
+  background: var(--action);
+  color: white;
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--action-hover);
+}
+.btn.tinted {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.btn.destructive {
+  background: var(--red);
+  color: var(--paper);
+}
+.btn.large {
+  min-height: 48px;
+  font-size: 16px;
+  padding: 13px 24px;
+}
+.btn.small {
+  min-height: 32px;
+  font-size: 13px;
+  padding: 7px 14px;
+}
+.btn.full {
+  width: 100%;
+}
+.tool {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.tool[aria-pressed='true'],
+.tool.selected {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.tool:disabled,
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.action-link {
+  color: var(--blue);
+  font-weight: 500;
+  gap: 3px;
+  min-height: 30px;
+}
+.action-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+}
+.control {
+  width: 100%;
+  display: block;
+  min-height: 43px;
+  padding: 10px 13px;
+  border: var(--divider);
+  background: var(--paper);
+  border-radius: 12px;
+  color: var(--ink);
+  outline: none;
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.45;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.control:focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--blue-soft);
+}
+.control[aria-invalid='true'] {
+  border-color: var(--red);
+}
+textarea.control {
+  resize: vertical;
+}
+.segments {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0;
+  padding: 3px;
+  background: var(--hover);
+  max-width: 100%;
+  border-radius: 12px;
+  overflow: auto;
+  scrollbar-width: none;
+  vertical-align: middle;
+}
+.segments button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 0 auto;
+  min-height: 32px;
+  padding: 6px 15px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--muted);
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.segments button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--elevated);
+  box-shadow: 0 1px 4px #0002;
+}
+.segments button:hover {
+  color: var(--ink);
+}
+.sheet {
+  padding: 0;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  background: var(--elevated);
+  border: none;
+  border-radius: 26px;
+  box-shadow: var(--floating);
+  width: min(var(--dialog-width, 430px), calc(100% - 32px));
+  max-width: 100%;
+  max-height: calc(100dvh - 40px - var(--safe-t) - var(--safe-b));
+  overscroll-behavior: contain;
+  animation: pop-in 0.24s var(--ease);
+}
+.sheet::backdrop,
+.drawer::backdrop {
+  background: rgba(14, 20, 32, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.sheet-header {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 20px 12px 26px;
+}
+.sheet-header h2 {
+  font-size: 21px;
+}
+.sheet-body {
+  padding: 4px 26px 26px;
+  display: grid;
+  gap: 18px;
+}
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.sheet-actions > * {
+  flex: 1 0 auto;
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 13px 16px;
+  overflow-wrap: anywhere;
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.notice svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.notice.error,
+.pill.red {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.notice.success,
+.pill.green {
+  color: var(--green);
+  background: var(--green-soft);
+}
+.notice.warning,
+.pill.orange {
+  color: var(--orange);
+  background: var(--orange-soft);
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 10px;
+  line-height: 1.35;
+  border-radius: 99px;
+  color: var(--muted);
+  background: var(--surface);
+  font-weight: 550;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pill.blue {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.pill.violet {
+  color: var(--violet);
+  background: var(--violet-soft);
+}
+@keyframes pop-in {
+  from {
+    transform: translateY(10px) scale(0.985);
+    opacity: 0;
+  }
+}
+@media (max-width: 740px) {
+  .control {
+    font-size: 16px;
+  }
+  .tool {
+    height: 42px;
+    width: 42px;
+  }
+  .sheet-header {
+    padding: 16px 14px 10px 20px;
+  }
+  .sheet-body {
+    padding: 2px 20px 22px;
+  }
+  .btn:not(.small) {
+    min-height: 44px;
+  }
+  .segments button {
+    min-height: 36px;
+  }
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font: 680 19px/1.1 var(--display);
+  letter-spacing: -0.048em;
+  color: var(--ink);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.language {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 10px;
+  min-width: 40px;
+  min-height: 38px;
+}
+.language:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+.course-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  padding: 3px 12px;
+  color: var(--muted);
+  border-radius: 14px;
+  width: min(100%, 305px);
+  height: 44px;
+}
+.course-search:focus-within {
+  outline: 2px solid var(--focus);
+}
+.course-search input {
+  outline: none;
+  flex: 1;
+  font-size: 15px;
+  color: var(--ink);
+}
+.course-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.course-search .tool {
+  width: 28px;
+  height: 28px;
+}
+
+.sheet-header h2[tabindex='-1']:focus {
+  outline: none;
+}

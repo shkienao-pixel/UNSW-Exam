@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>从找资料到考前复习 · Exam Master 留学生实测</title>
+    <link rel="icon" href="EM_LOGO" />
+    <style>
+      :root {
+        --paper: #fff;
+        --bg: #f5f5f7;
+        --fg: #19191c;
+        --sub: #62636d;
+        --line: #1a224519;
+        --hover: #e9edf4;
+        --active: #e8f2ff;
+        --blue: #005fc7;
+        --shade: 0 10px 38px #18305c10, 0 2px 7px #15284f06;
+        font:
+          15px/1.48 -apple-system,
+          BlinkMacSystemFont,
+          'Helvetica Neue',
+          'PingFang SC',
+          sans-serif;
+        color: var(--fg);
+        background: var(--bg);
+        font-synthesis: none;
+        -webkit-font-smoothing: antialiased;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101012;
+          --paper: #1e1e22;
+          --fg: #f5f5fa;
+          --sub: #adadb6;
+          --line: #ffffff1c;
+          --active: #193553;
+          --hover: #303039;
+          --blue: #77baff;
+          --shade: 0 16px 40px #0003;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      h1,
+      h2,
+      p,
+      ol,
+      figure,
+      body {
+        margin: 0;
+      }
+      button {
+        color: inherit;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        cursor: pointer;
+        background: transparent;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:not(:disabled):active {
+        transform: scale(0.975);
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.32;
+      }
+      svg,
+      img {
+        display: block;
+      }
+      .wrap {
+        width: min(1600px, 94vw);
+        margin-inline: auto;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        background: var(--paper);
+      }
+      .bar,
+      .brand,
+      .meta,
+      .switch,
+      .tools,
+      .byline,
+      .nav,
+      .stage-head,
+      .crumb,
+      .end {
+        display: flex;
+        align-items: center;
+      }
+      .bar {
+        min-height: 72px;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        gap: 10px;
+        letter-spacing: -0.03em;
+        font-size: 19px;
+        font-weight: 680;
+      }
+      .brand img {
+        width: 32px;
+        height: 32px;
+      }
+      .brand span {
+        border-left: 1px solid var(--line);
+        margin-left: 5px;
+        padding-left: 15px;
+        letter-spacing: 0;
+        font-size: 14px;
+        font-weight: 550;
+        color: var(--sub);
+      }
+      .switch {
+        padding: 4px;
+        background: var(--bg);
+        border-radius: 14px;
+        gap: 2px;
+      }
+      .switch button {
+        border-radius: 10px;
+        min-height: 35px;
+        padding: 0 15px;
+        font-size: 13px;
+        font-weight: 550;
+        color: var(--sub);
+      }
+      .switch button[aria-pressed='true'] {
+        background: var(--paper);
+        box-shadow:
+          0 2px 6px #0001,
+          0 0 0 1px var(--line);
+        color: var(--fg);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 265px minmax(0, 1fr);
+        gap: clamp(28px, 3vw, 58px);
+        padding-block: 32px 36px;
+      }
+      aside {
+        min-width: 0;
+      }
+      h1 {
+        font-size: 24px;
+        line-height: 1.24;
+        letter-spacing: -0.04em;
+        font-weight: 680;
+      }
+      .byline {
+        gap: 6px;
+        color: var(--sub);
+        font-size: 13px;
+        margin: 8px 0 19px;
+      }
+      ol {
+        list-style: none;
+        display: grid;
+        padding: 0 5px 6px 0;
+        gap: 1px;
+        max-height: calc(100dvh - 240px);
+        min-height: 260px;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scroll-padding-block: 6px;
+      }
+      li {
+        min-width: 0;
+      }
+      li button {
+        display: flex;
+        width: 100%;
+        gap: 12px;
+        white-space: nowrap;
+        border-radius: 12px;
+        text-align: left;
+        align-items: center;
+        font-size: 14px;
+        min-height: 36px;
+        padding: 5px 11px;
+      }
+      li button span {
+        min-width: 1.6em;
+        font-size: 12px;
+        font-weight: 550;
+        color: var(--sub);
+        font-variant-numeric: tabular-nums;
+      }
+      li button[aria-current='step'] {
+        background: var(--active);
+        font-weight: 620;
+        color: var(--blue);
+      }
+      li button[aria-current='step'] span {
+        color: inherit;
+      }
+      li button:focus-visible {
+        outline-offset: -3px;
+      }
+      li:nth-child(6),
+      li:nth-child(11),
+      li:nth-child(17) {
+        border-top: 1px solid var(--line);
+        padding-top: 7px;
+        margin-top: 6px;
+      }
+      article {
+        min-width: 0;
+      }
+      .stage-head {
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 42px;
+      }
+      .crumb {
+        gap: 12px;
+        color: var(--blue);
+        font-size: 13px;
+        font-weight: 620;
+      }
+      .crumb span:last-child {
+        font-variant-numeric: tabular-nums;
+        color: var(--sub);
+        font-weight: 540;
+      }
+      h2 {
+        font-size: clamp(28px, 2vw, 37px);
+        line-height: 1.18;
+        letter-spacing: -0.04em;
+        margin-top: 5px;
+        font-weight: 680;
+      }
+      #caption {
+        color: var(--sub);
+        max-width: 78ch;
+        margin-top: 10px;
+        line-height: 1.65;
+        min-height: 3.3em;
+      }
+      .nav {
+        gap: 10px;
+      }
+      .nav button,
+      #close,
+      .tools button {
+        display: grid;
+        place-items: center;
+        background: var(--paper);
+        box-shadow: 0 1px 6px #1d263810;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 1px solid var(--line);
+      }
+      .nav svg,
+      .tools svg,
+      #close svg {
+        width: 19px;
+        height: 19px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.9;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #next:not(:disabled) {
+        background: #0069d9;
+        color: white;
+        border: 0;
+      }
+      #next svg {
+        transform: rotate(180deg);
+      }
+      figure {
+        margin-top: 16px;
+      }
+      #image {
+        display: grid;
+        justify-items: center;
+        align-items: center;
+        min-width: 0;
+        max-width: 100%;
+        margin-inline: auto;
+        border-radius: 16px;
+        box-shadow: var(--shade);
+        overflow: hidden;
+        cursor: zoom-in;
+        outline-offset: 5px;
+      }
+      #image img {
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: max(335px, calc(100dvh - 376px));
+        object-fit: contain;
+      }
+      #image:active {
+        transform: none;
+      }
+      .tools {
+        margin: 12px auto 0;
+        justify-content: space-between;
+        gap: 12px;
+        max-width: 1150px;
+        font-size: 13px;
+        color: var(--sub);
+        font-variant-numeric: tabular-nums;
+      }
+      .tools button {
+        display: flex;
+        justify-content: center;
+        gap: 5px;
+        min-width: max-content;
+        width: auto;
+        padding: 0 12px;
+        border-radius: 18px;
+        height: 34px;
+        color: var(--blue);
+        font-weight: 540;
+      }
+      .tools button svg {
+        width: 15px;
+      }
+      .end {
+        margin-top: 20px;
+        color: var(--sub);
+        font-size: 12px;
+        line-height: 1.6;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      dialog {
+        inset: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        width: 100vw;
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      dialog::backdrop {
+        background: #0b0b11ed;
+        backdrop-filter: blur(10px);
+      }
+      dialog img {
+        margin: auto;
+        max-width: none;
+        width: auto;
+        height: auto;
+      }
+      dialog .zoomed {
+        min-width: 100%;
+        width: max-content;
+        min-height: 100%;
+        display: grid;
+        padding: 24px;
+        place-items: center;
+      }
+      #close {
+        position: fixed;
+        right: 18px;
+        top: 18px;
+        z-index: 1;
+        box-shadow: 0 2px 14px #0002;
+        color: var(--fg);
+      }
+      @media (hover: hover) {
+        li button:not([aria-current]):hover,
+        .nav button:not(:disabled):hover,
+        .switch button[aria-pressed='false']:hover,
+        .tools button:hover {
+          background: var(--hover);
+        }
+        #next:not(:disabled):hover {
+          background: #005cbe;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        button {
+          transition:
+            background 0.2s,
+            transform 0.2s,
+            color 0.2s;
+        }
+      }
+      @media (max-width: 1070px) {
+        .wrap {
+          width: 94vw;
+        }
+        main {
+          grid-template-columns: 216px minmax(0, 1fr);
+          gap: 22px;
+        }
+        .brand span {
+          display: none;
+        }
+        li button {
+          font-size: 13px;
+          gap: 5px;
+          padding-inline: 7px;
+        }
+        h1 {
+          font-size: 21px;
+        }
+      }
+      @media (max-width: 850px) {
+        .wrap {
+          width: min(92vw, 740px);
+        }
+        main {
+          display: block;
+          padding: 18px 0;
+        }
+        .bar {
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 10px 0;
+        }
+        .brand span {
+          display: inline;
+        }
+        .switch {
+          flex: auto;
+        }
+        .switch button {
+          flex: 1;
+          white-space: nowrap;
+          padding: 0 6px;
+          font-size: 12px;
+        }
+        aside h1 {
+          font-size: 19px;
+          margin-bottom: 8px;
+        }
+        .byline {
+          display: none;
+        }
+        ol {
+          display: flex;
+          gap: 5px;
+          overflow-x: auto;
+          padding: 2px 1px 8px;
+          min-height: 0;
+          max-height: none;
+          scrollbar-width: none;
+        }
+        li {
+          flex: none;
+        }
+        li:nth-child(n) {
+          margin: 0;
+          border: 0;
+          padding: 0;
+        }
+        li button {
+          padding: 6px 12px;
+          font-size: 13px;
+          gap: 4px;
+        }
+        li button[aria-current='step'] {
+          border: 1px solid var(--blue);
+        }
+        h2 {
+          font-size: 24px;
+          margin-top: 2px;
+        }
+        #caption {
+          font-size: 14px;
+          min-height: 0;
+          margin-top: 8px;
+        }
+        .tools {
+          font-size: 12px;
+        }
+        .end {
+          font-size: 12px;
+        }
+        #image img {
+          max-height: max(360px, calc(100dvh - 420px));
+        }
+      }
+      @media (max-width: 540px) {
+        .brand {
+          font-size: 17px;
+        }
+        .brand img {
+          width: 26px;
+          height: 26px;
+        }
+        .brand span {
+          font-size: 12px;
+        }
+        .switch {
+          width: 100%;
+        }
+        .switch button {
+          line-height: 1.25;
+          white-space: normal;
+          font-size: 12px;
+        }
+        .switch button span {
+          display: block;
+          font-size: 11px;
+        }
+        .nav {
+          gap: 6px;
+        }
+        .nav button {
+          height: 38px;
+          width: 38px;
+        }
+        .crumb {
+          font-size: 12px;
+          gap: 7px;
+        }
+        #image {
+          border-radius: 10px;
+        }
+        #image img {
+          max-height: unset;
+          max-width: 100%;
+          width: 100%;
+        }
+        #image.portrait {
+          max-width: min(78vw, 360px);
+        }
+        figure {
+          margin-top: 12px;
+        }
+        .tools {
+          justify-content: space-between;
+        }
+        .tools button {
+          height: 38px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand"><img alt="" src="EM_LOGO" />Exam Master<span>留学生实测</span></div>
+        <div class="switch" role="group" aria-label="切换实测设备和语言" id="switch"></div>
+      </div>
+    </header>
+    <main class="wrap">
+      <aside>
+        <h1>从找资料到考前复习</h1>
+        <p class="byline">2 门课 · 19 步 · 76 张截图</p>
+        <nav aria-label="学习步骤"><ol id="list"></ol></nav>
+      </aside>
+      <article>
+        <div class="stage-head">
+          <div class="crumb"><span id="course"></span><span id="counter"></span></div>
+          <div class="nav">
+            <button type="button" id="prev" title="上一步 · ←" aria-label="上一步">
+              <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+            </button>
+            <button type="button" id="next" title="下一步 · →" aria-label="下一步">
+              <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+            </button>
+          </div>
+        </div>
+        <div aria-live="polite">
+          <h2 id="title"></h2>
+          <p id="caption"></p>
+        </div>
+        <figure>
+          <button id="image" aria-label="查看原图" aria-haspopup="dialog"><img id="capture" alt="" /></button>
+          <figcaption class="tools">
+            <span id="meta"></span>
+            <button id="zoom" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24">
+                <circle cx="10" cy="10" r="7" />
+                <path d="m15 15 6 6M10 7v6M7 10h6" /></svg
+              >查看原图
+            </button>
+          </figcaption>
+        </figure>
+        <p class="end">
+          本机样例实测 · EM_DATE。课程、资料、模型回答和积分均为演示数据。手机和平板使用浏览器模拟视口。
+        </p>
+      </article>
+    </main>
+    <dialog id="large" aria-label="原始尺寸截图">
+      <button type="button" id="close" title="关闭 · Esc" aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+      <div class="zoomed"><img id="full" alt="" /></div>
+    </dialog>
+    <script type="application/json" id="tested">
+      EM_DATA
+    </script>
+    <script>
+      const { stages, profiles, images } = JSON.parse(document.getElementById('tested').textContent)
+      const $ = (id) => document.getElementById(id)
+      const pad = (n) => String(n).padStart(2, '0')
+      const nav = profiles.map(([id, label, lang], i) => {
+        const b = document.createElement('button')
+        b.append(label, ' ')
+        const t = document.createElement('span')
+        t.textContent = lang
+        b.append(t)
+        b.onclick = () => paint(step, i)
+        $('switch').append(b)
+        return b
+      })
+      const rows = stages.map(([, name], i) => {
+        const row = document.createElement('li')
+        const b = document.createElement('button')
+        const n = document.createElement('span')
+        n.textContent = pad(i + 1)
+        b.append(n, name)
+        b.onclick = () => paint(i, profile)
+        row.append(b)
+        $('list').append(row)
+        return b
+      })
+      let profile = matchMedia('(max-width: 540px)').matches ? 1 : 0
+      let step = 0
+      function paint(at, view) {
+        if (at < 0 || at >= stages.length || view < 0 || view >= profiles.length) return
+        step = at
+        profile = view
+        const [key, title, caption] = stages[at]
+        const [id, device, language, city, width, height, engine, theme] = profiles[view]
+        $('course').textContent = step === 1 ? '两门课程' : step < 16 ? 'COMP9517' : 'COMP9417'
+        $('counter').textContent = pad(step + 1) + ' / ' + stages.length
+        $('title').textContent = title
+        $('caption').textContent = caption
+        $('meta').textContent = [city, theme, width + ' × ' + height, engine].join(' · ')
+        $('prev').disabled = step === 0
+        $('next').disabled = step === stages.length - 1
+        const image = $('capture')
+        image.src = images[id][step]
+        image.alt = title + '，' + city + '，' + language + '，' + device + '视口'
+        $('image').classList.toggle('portrait', width < height)
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          image.animate(
+            [
+              { opacity: 0.72, transform: 'translateY(3px)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            { duration: 190, easing: 'ease-out' },
+          )
+        nav.forEach((b, i) => b.setAttribute('aria-pressed', String(i === profile)))
+        rows.forEach((b, i) =>
+          i === step ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'),
+        )
+        const box = $('list'),
+          row = rows[step],
+          area = box.getBoundingClientRect(),
+          current = row.getBoundingClientRect()
+        if (current.top < area.top || current.bottom > area.bottom)
+          box.scrollTop += current.top - area.top - area.height * 0.36
+        if (current.left < area.left || current.right > area.right)
+          box.scrollLeft += current.left - area.left - 8
+        const link = '#' + id + '/' + key
+        if (location.hash !== link) history.replaceState(null, '', link)
+        if ($('large').open) updateFull()
+      }
+      function updateFull() {
+        $('full').src = $('capture').src
+        $('full').alt = $('capture').alt
+        $('large').scrollTo(0, 0)
+      }
+      function enlarge() {
+        $('large').showModal()
+        updateFull()
+      }
+      $('prev').onclick = () => paint(step - 1, profile)
+      $('next').onclick = () => paint(step + 1, profile)
+      $('zoom').onclick = $('image').onclick = enlarge
+      $('close').onclick = () => $('large').close()
+      $('large').onclick = (e) => {
+        if (e.target.className === 'zoomed') $('large').close()
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault()
+          paint(step + (e.key === 'ArrowLeft' ? -1 : 1), profile)
+        }
+      })
+      function restore() {
+        const [id, key] = location.hash.slice(1).split('/')
+        const view = profiles.findIndex(([v]) => v === id)
+        const selected = stages.findIndex(([v]) => v === key)
+        paint(selected === -1 ? 0 : selected, view === -1 ? profile : view)
+      }
+      window.addEventListener('hashchange', restore)
+      restore()
+    </script>
+  </body>
+</html>

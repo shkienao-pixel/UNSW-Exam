@@ -1,82 +1,66 @@
-"""互动课堂生成服务。
-
-流程：
-  1. 取 artifact 文本（复用 content.py 的逻辑）
-  2. 调 Gemini（或 OpenAI 兜底）生成结构化 JSON
-  3. 存入 Supabase classrooms 表
-  4. job 状态存进程内存 dict
-
-Job 状态字段：
-  status: queued | running | succeeded | failed
-  progress: 0-100
-  message: 当前步骤描述
-  classroom_id: 完成后填入
-  error: 失败原因
-"""
-from __future__ import annotations
+"""Interactive lesson content. Queue ownership and charging live in job_service."""
 
 import asyncio
 import json
 import logging
 import re
-import time
-import uuid
-from typing import Any
+from datetime import datetime
 
 from supabase import Client
 
-from app.services.artifact_service import download_artifact_bytes
-from app.services.course_service import list_artifacts_by_ids
-from app.services.text_extractor import extract_text
-from app.services.llm_key_service import get_api_key
 from app.core.config import get_settings
+from app.services import job_service
+from app.services.artifact_service import download_artifact_bytes
+from app.services.bilingual import answer_rule
+from app.services.course_files import list_artifacts_by_ids
+from app.services.llm_key_service import get_api_key
+from app.services.text_extractor import extract_text
+
 settings = get_settings()
 
 logger = logging.getLogger(__name__)
 
-# ── 进程内 job 存储 ────────────────────────────────────────────────────────────
-_jobs: dict[str, dict] = {}
-_lock = asyncio.Lock()
 
-
-def _new_job(job_id: str) -> dict:
-    job = {
-        "job_id": job_id,
-        "status": "queued",
-        "progress": 0,
-        "message": "等待开始…",
-        "classroom_id": None,
-        "error": None,
-        "created_at": time.time(),
+def lesson_status(job: dict) -> dict:
+    payload = job.get("request_payload") or {}
+    state = {"pending": "queued", "processing": "running", "done": "succeeded", "failed": "failed"}[
+        job["status"]
+    ]
+    progress = (
+        int(payload.get("progress", 0))
+        if state == "running"
+        else (100 if state == "succeeded" else 0)
+    )
+    steps = {
+        0: "等待开始…",
+        5: "提取 PDF 内容…",
+        25: "AI 生成课堂场景中…",
+        80: "保存到数据库…",
+        100: "生成完成",
     }
-    _jobs[job_id] = job
-    return job
+    return {
+        "job_id": job["id"],
+        "status": state,
+        "progress": progress,
+        "message": "生成失败" if state == "failed" else steps.get(progress, "生成中…"),
+        "classroom_id": payload.get("classroom_id"),
+        "error": job.get("error_msg") if state == "failed" else None,
+        "created_at": datetime.fromisoformat(job["created_at"].replace("Z", "+00:00")).timestamp(),
+    }
 
-
-async def _set(job_id: str, **kwargs: Any) -> None:
-    async with _lock:
-        _jobs[job_id].update(kwargs)
-
-
-def get_job(job_id: str) -> dict | None:
-    return _jobs.get(job_id)
-
-
-# ── 文本提取 ──────────────────────────────────────────────────────────────────
 
 def _fetch_text(db: Client, user_id: str, course_id: str, artifact_ids: list[int]) -> str:
     arts = list_artifacts_by_ids(db, user_id, course_id, artifact_ids)
-    logger.info("classroom _fetch_text: requested=%s found=%s", artifact_ids, [a["id"] for a in arts])
-    arts = [a for a in arts if a.get("status") == "approved"]
+    logger.info(
+        "classroom _fetch_text: requested=%s found=%s", artifact_ids, [a["id"] for a in arts]
+    )
+    arts = [a for a in arts if a.get("status") == "approved" and a.get("file_type") == "pdf"]
     logger.info("classroom _fetch_text: approved=%s", [a["id"] for a in arts])
     parts: list[str] = []
     for art in arts:
         file_type = art.get("file_type", "pdf")
         storage_path = art.get("storage_path")
-        logger.info("classroom extract: id=%s file_type=%s storage_path=%s", art["id"], file_type, storage_path)
-        if file_type == "url":
-            parts.append(f"URL: {art.get('storage_url', '')}")
-        elif storage_path:
+        if storage_path:
             try:
                 raw = download_artifact_bytes(db, storage_path)
                 text = extract_text(file_type, raw, art["file_name"])
@@ -93,7 +77,8 @@ def _fetch_text(db: Client, user_id: str, course_id: str, artifact_ids: list[int
 
 # ── LLM 调用 ──────────────────────────────────────────────────────────────────
 
-_SYSTEM_PROMPT = """\
+_SYSTEM_PROMPT = (
+    """\
 你是一位经验丰富的大学讲师，擅长将复杂课程内容转化为结构清晰、深入详细的互动课堂。
 根据用户提供的课程材料，生成一个 JSON 格式的互动课堂。
 
@@ -106,7 +91,9 @@ _SYSTEM_PROMPT = """\
     - explanation：2-4 句连贯的段落，深入解释该节内容，阐明原理、举具体例子或说明应用场景
 - 生成 2 个 quiz 场景，分散在 slide 之间（第 3 节后和最后）
 - 每个 quiz 包含 4-5 道单选题，题目考察理解和应用（不只是记忆），每题有详细 analysis 解析
-- 所有文本使用中文，专业术语保留英文原文
+- 标题和要点使用中文，保留英文术语。测验的题目和选项使用英文，answer 数组只含选项字母。\n- """
+    + answer_rule("every slide explanation and every quiz analysis")
+    + """
 - 严格输出 JSON，不要任何 markdown 代码块或额外文字
 
 输出格式：
@@ -147,7 +134,7 @@ _SYSTEM_PROMPT = """\
               {"label": "选项D的完整表述", "value": "D"}
             ],
             "answer": ["A"],
-            "analysis": "详细解析：说明为什么A正确，其他选项为何错误，并联系课程概念。"
+            "analysis": "【English】Explain why A is correct. 【中文】说明为什么 A 正确，其他选项为何错误。"
           }
         ]
       }
@@ -155,6 +142,7 @@ _SYSTEM_PROMPT = """\
   ]
 }
 """
+)
 
 
 def _extract_json(text: str) -> dict:
@@ -167,7 +155,7 @@ def _extract_json(text: str) -> dict:
     end = text.rfind("}")
     if start == -1 or end == -1:
         raise ValueError("No JSON found in response")
-    return json.loads(text[start:end + 1])
+    return json.loads(text[start : end + 1])
 
 
 def _call_gemini(content: str, gemini_key: str) -> dict:
@@ -177,7 +165,7 @@ def _call_gemini(content: str, gemini_key: str) -> dict:
     client = genai.Client(api_key=gemini_key)
     user_msg = f"以下是课程材料，请据此生成互动课堂：\n\n{content}"
     response = client.models.generate_content(
-        model="gemini-2.5-pro-preview-05-06",
+        model=settings.classroom_gemini_model,
         config=gtypes.GenerateContentConfig(
             system_instruction=_SYSTEM_PROMPT,
             temperature=0.5,
@@ -193,7 +181,7 @@ def _call_openai(content: str, openai_key: str) -> dict:
 
     client = openai.OpenAI(api_key=openai_key)
     resp = client.chat.completions.create(
-        model="gpt-4o",
+        model=settings.classroom_openai_model,
         messages=[
             {"role": "system", "content": _SYSTEM_PROMPT},
             {"role": "user", "content": f"以下是课程材料，请据此生成互动课堂：\n\n{content}"},
@@ -212,7 +200,7 @@ def _generate_with_llm(db: Client, content: str) -> dict:
         if gemini_key:
             return _call_gemini(content, gemini_key)
     except Exception as e:
-        logger.warning("Gemini classroom gen failed, falling back to OpenAI: %s", e)
+        logger.warning("Gemini classroom generation failed (%s), trying OpenAI", type(e).__name__)
 
     # Fallback: OpenAI
     openai_key = get_api_key("openai", db) or settings.openai_api_key
@@ -221,65 +209,21 @@ def _generate_with_llm(db: Client, content: str) -> dict:
     return _call_openai(content, openai_key)
 
 
-# ── 主生成流程 ────────────────────────────────────────────────────────────────
+async def compose_lesson(db: Client, job: dict) -> dict:
+    """Validate output before a single transaction writes the lesson and completes the job."""
+    from app.services.lesson_schema import Lesson
 
-async def run_classroom_generation(
-    job_id: str,
-    user_id: str,
-    course_id: str,
-    artifact_ids: list[int],
-    db: Client,
-) -> None:
-    """后台 asyncio task：生成并存储互动课堂，更新 job 状态。"""
-    try:
-        await _set(job_id, status="running", progress=5, message="提取 PDF 内容…")
-
-        # 1. 提取文本（放线程池，避免阻塞事件循环）
-        text = await asyncio.to_thread(_fetch_text, db, user_id, course_id, artifact_ids)
-        if not text.strip():
-            raise ValueError("所选文件没有可提取的文本内容")
-
-        await _set(job_id, progress=25, message="AI 生成课堂场景中…")
-
-        # 2. 调用 LLM
-        classroom_data = await asyncio.to_thread(_generate_with_llm, db, text)
-
-        await _set(job_id, progress=80, message="保存到数据库…")
-
-        # 3. 存入 Supabase
-        classroom_id = str(uuid.uuid4())
-        scenes = classroom_data.get("scenes", [])
-        title = classroom_data.get("title", "互动课堂")
-
-        def _save():
-            db.table("classrooms").insert({
-                "id": classroom_id,
-                "user_id": user_id,
-                "course_id": course_id,
-                "title": title,
-                "scenes": scenes,
-                "artifact_ids": artifact_ids,
-            }).execute()
-
-        await asyncio.to_thread(_save)
-
-        await _set(
-            job_id,
-            status="succeeded",
-            progress=100,
-            message="生成完成",
-            classroom_id=classroom_id,
-        )
-
-    except Exception as e:
-        logger.error("classroom generation failed job=%s: %s", job_id, e)
-        await _set(job_id, status="failed", progress=0, message="生成失败", error=str(e))
-
-
-def create_job(user_id: str, course_id: str, artifact_ids: list[int]) -> str:
-    job_id = str(uuid.uuid4())[:10]
-    _new_job(job_id)
-    return job_id
+    await asyncio.to_thread(job_service.set_progress, db, job, 5)
+    text = await asyncio.to_thread(
+        _fetch_text, db, job["user_id"], job["course_id"], job["request_payload"]["artifact_ids"]
+    )
+    if not text.strip():
+        raise ValueError("No readable PDF text")
+    await asyncio.to_thread(job_service.set_progress, db, job, 25)
+    data = await asyncio.to_thread(_generate_with_llm, db, text)
+    lesson = Lesson.model_validate(data)
+    await asyncio.to_thread(job_service.set_progress, db, job, 80)
+    return lesson.model_dump(exclude_none=True)
 
 
 def get_classroom(db: Client, classroom_id: str, user_id: str) -> dict | None:

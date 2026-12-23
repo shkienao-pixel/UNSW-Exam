@@ -8,47 +8,64 @@ User uploads  → status='pending', requires admin review.
 from __future__ import annotations
 
 import hashlib
-import mimetypes
 import re
 from pathlib import Path
-from typing import Literal
+from typing import BinaryIO, Literal
+from urllib.parse import urlsplit
 
 from supabase import Client
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError
-from app.services.course_service import delete_artifact, save_artifact
+from app.services.course_files import delete_artifact, save_artifact
+from app.services.file_links import freshen_artifact_urls, permitted_ids
 
 _UNSAFE_CHARS = re.compile(r"[^a-zA-Z0-9.\-]")
 
-# Signed URL validity — 10 years (effectively permanent for this app)
-_SIGNED_URL_EXPIRY = 10 * 365 * 24 * 3600
 
 FileType = Literal["pdf", "word", "python", "text", "notebook", "url", "other"]
 
 _EXT_TO_TYPE: dict[str, FileType] = {
-    ".pdf":   "pdf",
-    ".docx":  "word",
-    ".doc":   "word",
-    ".py":    "python",
-    ".txt":   "text",
+    ".pdf": "pdf",
+    ".docx": "word",
+    ".doc": "word",
+    ".py": "python",
+    ".txt": "text",
     ".ipynb": "notebook",
 }
 
 # Magic bytes for file types that could be abused if faked by extension
 _MAGIC_BYTES: dict[str, bytes] = {
-    "pdf":  b"%PDF",
+    "pdf": b"%PDF",
     "word": b"PK\x03\x04",  # DOCX/XLSX/PPTX are ZIP archives
 }
 
 _TYPE_TO_MIME: dict[str, str] = {
-    "pdf":      "application/pdf",
-    "word":     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "python":   "text/x-python",
-    "text":     "text/plain",
+    "pdf": "application/pdf",
+    "word": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "python": "text/x-python",
+    "text": "text/plain",
     "notebook": "application/x-ipynb+json",
-    "other":    "application/octet-stream",
+    "other": "application/octet-stream",
 }
+
+
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+
+def read_upload(source: BinaryIO) -> bytes:
+    data = source.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise AppError("File too large. Maximum upload size is 50 MB.", 413)
+    if not data:
+        raise AppError("Uploaded file is empty")
+    return data
+
+
+def _display_name(name: str) -> str:
+    # Keep the human-readable Unicode name separate from the storage key.
+    base = Path(name.replace(chr(92), "/")).name
+    return "".join(c for c in base if c.isprintable()).strip() or "upload.bin"
 
 
 def _detect_file_type(filename: str) -> FileType:
@@ -75,44 +92,6 @@ def _file_hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _make_signed_url(supabase: Client, storage_path: str) -> str:
-    """Generate a signed URL with 10-year expiry. Returns '' on failure."""
-    cfg = get_settings()
-    try:
-        signed = supabase.storage.from_(cfg.supabase_storage_bucket).create_signed_url(
-            storage_path, expires_in=_SIGNED_URL_EXPIRY
-        )
-        return signed.get("signedURL") or signed.get("signed_url") or ""
-    except Exception:
-        return ""
-
-
-def freshen_artifact_urls(supabase: Client, artifacts: list[dict]) -> list[dict]:
-    """Ensure every artifact has a signed URL, generating only where missing.
-
-    Signed URLs have a 10-year expiry so they are effectively permanent.
-    Regenerating on every request caused N sequential Storage API calls on
-    every page load — now we skip artifacts that already have a URL stored.
-    """
-    result: list[dict] = []
-    for a in artifacts:
-        sp = a.get("storage_path")
-        # Already has a URL — reuse it (10-year signed URLs don't expire in practice)
-        if not sp or a.get("storage_url"):
-            result.append(a)
-            continue
-        # URL is missing — generate and persist it
-        fresh = _make_signed_url(supabase, sp)
-        if fresh:
-            try:
-                supabase.table("artifacts").update({"storage_url": fresh}).eq("id", a["id"]).execute()
-            except Exception:
-                pass
-            a = {**a, "storage_url": fresh}
-        result.append(a)
-    return result
-
-
 def store_file(
     supabase: Client,
     user_id: str | None,
@@ -132,19 +111,27 @@ def store_file(
         raise AppError("Uploaded file is empty")
 
     cfg = get_settings()
-    safe_name = _sanitize_filename(file_name)
+    display_name = _display_name(file_name)
+    safe_name = _sanitize_filename(display_name)
     file_hash = _file_hash(file_bytes)
     file_type = _detect_file_type(safe_name)
 
-    if not _check_magic_bytes(file_type, file_bytes):
+    legacy_doc = Path(display_name).suffix.lower() == ".doc" and file_bytes.startswith(
+        bytes.fromhex("D0CF11E0A1B11AE1")
+    )
+    if not legacy_doc and not _check_magic_bytes(file_type, file_bytes):
         raise AppError(
             f"File content does not match its extension ({Path(safe_name).suffix}). "
             "Please upload a valid file."
         )
 
-    # Storage path: {course_id}/{hash[:12]}_{filename}
-    storage_path = f"{course_id}/{file_hash[:12]}_{safe_name}"
-    content_type = _TYPE_TO_MIME.get(file_type, "application/octet-stream")
+    owner = user_id or "admin"
+    storage_path = f"{course_id}/{owner}/{file_hash[:16]}_{safe_name}"
+    content_type = (
+        "application/msword"
+        if legacy_doc
+        else _TYPE_TO_MIME.get(file_type, "application/octet-stream")
+    )
 
     # Upload to Supabase Storage (upsert = overwrite if same path)
     try:
@@ -159,26 +146,22 @@ def store_file(
         if "already exists" in msg.lower() or "duplicate" in msg.lower():
             pass  # 已存在，upsert 逻辑视为成功
         else:
-            raise AppError(
-                f"Storage upload failed [{type(exc).__name__}]: {exc}"
-            ) from exc
+            raise AppError("Storage upload failed.", 502) from None
 
-    # Get a signed URL (10-year expiry — effectively permanent)
-    storage_url = _make_signed_url(supabase, storage_path)
-
-    return save_artifact(
+    # Keep only the storage path. A new link belongs to the current caller.
+    row = save_artifact(
         supabase=supabase,
         user_id=user_id,
         course_id=course_id,
-        file_name=safe_name,
+        file_name=display_name,
         file_hash=file_hash,
         file_type=file_type,
         doc_type=doc_type,
         status=status,
         storage_path=storage_path,
-        storage_url=storage_url,
         uploaded_by=uploaded_by,
     )
+    return freshen_artifact_urls(supabase, [row])[0]
 
 
 def store_url(
@@ -191,7 +174,18 @@ def store_url(
     doc_type: str = "other",
 ) -> dict:
     """Record a URL reference (no file upload, just metadata)."""
-    import hashlib
+    url = url.strip()
+    try:
+        address = urlsplit(url)
+        if (
+            address.scheme not in {"http", "https"}
+            or not address.hostname
+            or address.username
+            or address.password
+        ):
+            raise ValueError
+    except ValueError as exc:
+        raise AppError("Provide a valid HTTP or HTTPS link", 422) from exc
     url_hash = hashlib.sha256(url.encode()).hexdigest()
     name = display_name or url[:80]
 
@@ -213,12 +207,13 @@ def store_url(
 
 def remove_artifact(
     supabase: Client,
-    user_id: str,
+    user_id: str | None,
     course_id: str,
     artifact_id: int,
     storage_path: str | None = None,
 ) -> None:
-    """Delete file from Supabase Storage and remove DB record."""
+    """Only remove storage bytes after the owner-scoped deletion succeeded."""
+    delete_artifact(supabase, user_id, course_id, artifact_id)
     cfg = get_settings()
     if storage_path:
         try:
@@ -226,65 +221,42 @@ def remove_artifact(
         except Exception:
             pass  # best-effort
 
-    delete_artifact(supabase, user_id, course_id, artifact_id)
-
 
 def get_all_accessible_artifact_ids(
     supabase: Client,
     user_id: str,
     course_id: str,
 ) -> list[int]:
-    """返回该课程内当前用户可访问的全部 artifact id（自己上传 + 已解锁）。
-
-    用于 ask/generate context_mode=all 时限制 RAG 搜索范围。
-    """
     rows = (
         supabase.table("artifacts")
-        .select("id, user_id")
+        .select("id,user_id")
         .eq("course_id", course_id)
         .eq("status", "approved")
         .execute()
         .data
-    ) or []
-    all_ids = [r["id"] for r in rows]
-    return filter_accessible_artifact_ids(supabase, user_id, all_ids)
+        or []
+    )
+    permitted = permitted_ids(supabase, user_id, rows)
+    return [row["id"] for row in rows if row["id"] in permitted]
 
 
 def filter_accessible_artifact_ids(
-    supabase: Client,
-    user_id: str,
-    artifact_ids: list[int],
+    supabase: Client, user_id: str, artifact_ids: list[int], *, course_id: str | None = None
 ) -> list[int]:
-    """从给定 artifact_ids 中过滤出当前用户可访问的（自己上传 或 已解锁）。
-
-    用于内容提取和生成接口，防止用户绕过付费解锁直接访问他人资料。
-    """
+    """A selected source must still be approved, even when previously unlocked."""
     if not artifact_ids:
         return []
-    # 查出这些 artifact 的上传者
-    rows = (
+    query = (
         supabase.table("artifacts")
-        .select("id, user_id")
+        .select("id,user_id")
+        .eq("status", "approved")
         .in_("id", artifact_ids)
-        .execute()
-        .data
-    ) or []
-    owned = {r["id"] for r in rows if r["user_id"] == user_id}
-    # 查已解锁
-    try:
-        unlocked_rows = (
-            supabase.table("user_unlocked_files")
-            .select("artifact_id")
-            .eq("user_id", user_id)
-            .in_("artifact_id", artifact_ids)
-            .execute()
-            .data
-        ) or []
-        unlocked = {r["artifact_id"] for r in unlocked_rows}
-    except Exception:
-        unlocked = set()
-    accessible = owned | unlocked
-    return [aid for aid in artifact_ids if aid in accessible]
+    )
+    if course_id is not None:
+        query = query.eq("course_id", course_id)
+    rows = query.execute().data or []
+    permitted = permitted_ids(supabase, user_id, rows)
+    return [aid for aid in dict.fromkeys(artifact_ids) if aid in permitted]
 
 
 def download_artifact_bytes(supabase: Client, storage_path: str) -> bytes:
@@ -294,4 +266,4 @@ def download_artifact_bytes(supabase: Client, storage_path: str) -> bytes:
         data = supabase.storage.from_(cfg.supabase_storage_bucket).download(storage_path)
         return data
     except Exception as exc:
-        raise AppError(f"Failed to download artifact: {exc}") from exc
+        raise AppError("Could not download this file.", 502) from exc

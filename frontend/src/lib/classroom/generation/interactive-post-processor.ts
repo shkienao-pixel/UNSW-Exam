@@ -15,14 +15,14 @@
  */
 export function postProcessInteractiveHtml(html: string): string {
   // Convert LaTeX delimiters while protecting script tags
-  let processed = convertLatexDelimiters(html);
+  let processed = convertLatexDelimiters(html)
 
   // Inject KaTeX resources if not already present
   if (!processed.toLowerCase().includes('katex')) {
-    processed = injectKatex(processed);
+    processed = injectKatex(processed)
   }
 
-  return processed;
+  return processed
 }
 
 /**
@@ -34,36 +34,34 @@ export function postProcessInteractiveHtml(html: string): string {
  * - Restores script blocks after conversion
  */
 function convertLatexDelimiters(html: string): string {
-  const scriptBlocks: string[] = [];
+  const scriptBlocks: string[] = []
 
   // Protect script tags by replacing them with placeholders
   let processed = html.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, (match) => {
-    scriptBlocks.push(match);
-    return `__SCRIPT_BLOCK_${scriptBlocks.length - 1}__`;
-  });
+    scriptBlocks.push(match)
+    return `__SCRIPT_BLOCK_${scriptBlocks.length - 1}__`
+  })
 
   // Convert display math: $$...$$ -> \[...\]
-  processed = processed.replace(/\$\$([^$]+)\$\$/g, '\\[$1\\]');
+  processed = processed.replace(/\$\$([^$]+)\$\$/g, '\\[$1\\]')
 
   // Convert inline math: $...$ -> \(...\)
   // Use non-greedy match and exclude newlines to avoid false positives
-  processed = processed.replace(/\$([^$\n]+?)\$/g, '\\($1\\)');
+  processed = processed.replace(/\$([^$\n]+?)\$/g, '\\($1\\)')
 
   // Restore script blocks using indexOf + substring (not .replace())
   // because script content may contain $ characters that .replace()
   // would interpret as special substitution patterns.
   for (let i = 0; i < scriptBlocks.length; i++) {
-    const placeholder = `__SCRIPT_BLOCK_${i}__`;
-    const idx = processed.indexOf(placeholder);
+    const placeholder = `__SCRIPT_BLOCK_${i}__`
+    const idx = processed.indexOf(placeholder)
     if (idx !== -1) {
       processed =
-        processed.substring(0, idx) +
-        scriptBlocks[i] +
-        processed.substring(idx + placeholder.length);
+        processed.substring(0, idx) + scriptBlocks[i] + processed.substring(idx + placeholder.length)
     }
   }
 
-  return processed;
+  return processed
 }
 
 /**
@@ -129,32 +127,22 @@ document.addEventListener("DOMContentLoaded", function() {
         }
     }, 2000);
 });
-</script>`;
+</script>`
 
   // Use indexOf + substring instead of String.replace() because the
   // katexInjection string contains '$' characters that .replace() would
   // interpret as special substitution patterns ($$ → $, $' → post-match text).
-  const headCloseIdx = html.indexOf('</head>');
+  const headCloseIdx = html.indexOf('</head>')
   if (headCloseIdx !== -1) {
-    return (
-      html.substring(0, headCloseIdx) +
-      katexInjection +
-      '\n</head>' +
-      html.substring(headCloseIdx + 7)
-    );
+    return html.substring(0, headCloseIdx) + katexInjection + '\n</head>' + html.substring(headCloseIdx + 7)
   }
 
   // Fallback: inject before </body> if </head> is missing
-  const bodyCloseIdx = html.indexOf('</body>');
+  const bodyCloseIdx = html.indexOf('</body>')
   if (bodyCloseIdx !== -1) {
-    return (
-      html.substring(0, bodyCloseIdx) +
-      katexInjection +
-      '\n</body>' +
-      html.substring(bodyCloseIdx + 7)
-    );
+    return html.substring(0, bodyCloseIdx) + katexInjection + '\n</body>' + html.substring(bodyCloseIdx + 7)
   }
 
   // Last resort: append at end
-  return html + katexInjection;
+  return html + katexInjection
 }

@@ -1,0 +1,167 @@
+.pdf-reader {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--surface);
+  border: var(--hairline);
+  overflow: hidden;
+}
+.pdf-reader iframe {
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
+}
+.pdf-bar,
+.pdf-bar > div,
+.pdf-bar button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pdf-bar {
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  min-height: 44px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-bottom: var(--hairline);
+}
+.pdf-bar button:not(.btn) {
+  min-width: 36px;
+  min-height: 36px;
+  justify-content: center;
+  border-radius: 10px;
+  color: var(--blue);
+}
+.pdf-bar button:not(.btn):hover:not(:disabled) {
+  background: var(--blue-soft);
+}
+.pdf-bar button:not(.btn):disabled {
+  color: var(--hint);
+  opacity: 0.55;
+}
+.pdf-bar button:not(.btn) svg {
+  width: 18px;
+  height: 18px;
+}
+.pdf-bar .pdf-zoom {
+  font-size: 12px;
+  font-weight: 650;
+}
+.pdf-bar input {
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: var(--divider);
+  font-size: 15px;
+  color: var(--ink);
+  text-align: center;
+  padding: 0;
+}
+.pdf-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.pdf-scroll:focus-visible {
+  outline-offset: -3px;
+}
+.pdf-sheet {
+  position: relative;
+  margin-inline: auto;
+  box-shadow: var(--lift);
+  background: white;
+}
+.pdf-sheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pdf-fallback {
+  overflow: auto;
+  margin: auto;
+  text-align: center;
+  padding: 18px;
+  max-width: 35ch;
+}
+.pdf-fallback strong {
+  display: block;
+  margin: 9px auto;
+}
+.pdf-fallback .cluster {
+  justify-content: center;
+  margin-top: 12px;
+}
+.pdf-bar [role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Match the glyph positions set on spans by PDF.js TextLayer. */
+.pdf-text {
+  position: absolute;
+  inset: 0;
+  color-scheme: only light;
+  transform-origin: 0 0;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  overflow: clip;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  --min-font-size: 1;
+}
+.pdf-text :is(span, br) {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  transform-origin: 0 0;
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
+}
+.pdf-text .markedContent {
+  display: contents;
+}
+.pdf-text ::selection {
+  color: transparent;
+  background: #2480fd44;
+}
+@media (max-width: 560px) {
+  .pdf-bar {
+    padding-inline: 6px;
+  }
+  .pdf-bar > div {
+    gap: 2px;
+  }
+  .pdf-bar input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .pdf-bar {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .pdf-bar button:not(.btn) {
+    min-width: 31px;
+  }
+  .pdf-bar > div {
+    gap: 1px;
+  }
+}

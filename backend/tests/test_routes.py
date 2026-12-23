@@ -2,28 +2,21 @@
 
 from __future__ import annotations
 
-import json
-import sys
 import os
-from unittest.mock import MagicMock, patch
+import sys
 from typing import Any
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-# Patch settings before app import so it doesn't require real .env
-os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
-os.environ.setdefault("SUPABASE_ANON_KEY", "test-anon-key")
-os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
-os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
 
 from fastapi.testclient import TestClient
 
-from app.main import app
 from app.core.dependencies import get_current_user, get_db
-from app.core.exceptions import AuthError
-
+from app.core.supabase_client import get_auth_client
+from app.main import create_app
 
 # ── Mock helpers ──────────────────────────────────────────────────────────────
 
@@ -44,7 +37,9 @@ def mock_supabase() -> MagicMock:
     """Return a MagicMock that mimics the Supabase client interface."""
     sb = MagicMock()
     # table chain: .table(...).select(...).limit(...).execute()
-    sb.table.return_value.select.return_value.limit.return_value.execute.return_value = MagicMock(data=[])
+    sb.table.return_value.select.return_value.limit.return_value.execute.return_value = MagicMock(
+        data=[]
+    )
     return sb
 
 
@@ -56,7 +51,7 @@ def override_db() -> MagicMock:
     return mock_supabase()
 
 
-# Apply overrides for all tests
+app = create_app()
 app.dependency_overrides[get_current_user] = override_auth
 app.dependency_overrides[get_db] = override_db
 
@@ -64,6 +59,7 @@ client = TestClient(app, raise_server_exceptions=False)
 
 
 # ── /health ───────────────────────────────────────────────────────────────────
+
 
 class TestHealth:
     def test_returns_ok(self):
@@ -79,9 +75,10 @@ class TestHealth:
 
 # ── /courses ──────────────────────────────────────────────────────────────────
 
+
 class TestCourseList:
     def test_returns_list(self):
-        with patch("app.services.course_service.list_courses", return_value=[MOCK_COURSE]):
+        with patch("app.routers.courses.list_courses", return_value=[MOCK_COURSE]):
             resp = client.get("/courses")
         assert resp.status_code == 200
         assert isinstance(resp.json(), list)
@@ -99,6 +96,7 @@ class TestCourseList:
 
 # ── /auth ─────────────────────────────────────────────────────────────────────
 
+
 class TestAuthRoutes:
     def test_login_calls_supabase(self):
         """POST /auth/login should call sign_in_with_password."""
@@ -106,6 +104,8 @@ class TestAuthRoutes:
         mock_session.access_token = "access-tok"
         mock_session.refresh_token = "refresh-tok"
         mock_session.expires_in = 3600
+        mock_session.user.id = "fixture-user"
+        mock_session.user.email = "a@b.com"
 
         mock_resp = MagicMock()
         mock_resp.session = mock_session
@@ -113,9 +113,14 @@ class TestAuthRoutes:
         sb = mock_supabase()
         sb.auth.sign_in_with_password.return_value = mock_resp
 
-        app.dependency_overrides[get_db] = lambda: sb
-        resp = client.post("/auth/login", json={"email": "a@b.com", "password": "pass123"})
-        app.dependency_overrides[get_db] = override_db
+        sb.rpc.return_value.execute.return_value.data = {"ok": True}
+        with patch.dict(
+            app.dependency_overrides, {get_auth_client: lambda: sb.auth, get_db: lambda: sb}
+        ):
+            resp = client.post("/auth/login", json={"email": "a@b.com", "password": "pass123"})
+        sb.rpc.assert_called_once_with(
+            "activate_registration", {"p_user_id": "fixture-user", "p_invite_code": None}
+        )
 
         assert resp.status_code == 200
         body = resp.json()
@@ -130,9 +135,9 @@ class TestAuthRoutes:
         sb = mock_supabase()
         sb.auth.sign_in_with_password.return_value = mock_resp
 
-        app.dependency_overrides[get_db] = lambda: sb
+        app.dependency_overrides[get_auth_client] = lambda: sb.auth
         resp = client.post("/auth/login", json={"email": "bad@bad.com", "password": "wrong"})
-        app.dependency_overrides[get_db] = override_db
+        app.dependency_overrides.pop(get_auth_client)
 
         assert resp.status_code == 401
 
@@ -146,17 +151,19 @@ class TestAuthRoutes:
     def test_logout_returns_204(self):
         sb = mock_supabase()
         app.dependency_overrides[get_db] = lambda: sb
-        resp = client.post("/auth/logout", headers={"Authorization": "Bearer fake-token"})
+        with patch("app.routers.auth.httpx.post"):
+            resp = client.post("/auth/logout", headers={"Authorization": "Bearer fake-token"})
         app.dependency_overrides[get_db] = override_db
         assert resp.status_code == 204
 
 
 # ── /courses/{id}/generate/translate ─────────────────────────────────────────
 
+
 class TestTranslateRoute:
     def test_empty_texts_returns_empty(self):
         """Empty input should return empty translations without calling OpenAI."""
-        with patch("app.services.course_service.get_course", return_value=MOCK_COURSE):
+        with patch("app.routers.generate.get_course", return_value=MOCK_COURSE):
             resp = client.post(
                 f"/courses/{MOCK_COURSE['id']}/generate/translate",
                 json={"texts": [], "target_lang": "en"},
@@ -172,11 +179,10 @@ class TestTranslateRoute:
         mock_openai.chat.completions.create.return_value = MagicMock(choices=[mock_choice])
 
         with (
-            patch("app.services.course_service.get_course", return_value=MOCK_COURSE),
-            patch("app.routers.generate.get_settings") as mock_settings,
+            patch("app.routers.generate.get_course", return_value=MOCK_COURSE),
+            patch("app.services.generate_service._get_openai_key", return_value="test-key"),
             patch("openai.OpenAI", return_value=mock_openai),
         ):
-            mock_settings.return_value.openai_api_key = "test-key"
             resp = client.post(
                 f"/courses/{MOCK_COURSE['id']}/generate/translate",
                 json={"texts": ["你好", "世界"], "target_lang": "en"},
@@ -184,10 +190,26 @@ class TestTranslateRoute:
 
         assert resp.status_code == 200
         data = resp.json()
-        assert len(data["translations"]) == 2
+        mock_openai.chat.completions.create.assert_called_once()
+        assert data["translations"] == ["Hello", "World"]
+
+    @pytest.mark.parametrize(
+        "reply", ["unparseable", '["One"]', '["One","Two","Three"]', '[1,"Two"]', '["One",""]']
+    )
+    def test_partial_translations_are_retryable(self, reply):
+        with (
+            patch("app.routers.generate.get_course", return_value=MOCK_COURSE),
+            patch("app.services.generate_service._get_openai_key", return_value="example"),
+            patch("app.services.generate_service._chat", return_value=reply),
+        ):
+            result = client.post(
+                f"/courses/{MOCK_COURSE['id']}/generate/translate", json={"texts": ["一", "二"]}
+            )
+        assert result.status_code == 502 and result.json() == {"detail": "TRANSLATION_UNAVAILABLE"}
 
 
 # ── 404 handling ──────────────────────────────────────────────────────────────
+
 
 class TestNotFound:
     def test_unknown_route_returns_404(self):

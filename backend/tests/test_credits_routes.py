@@ -10,14 +10,11 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-os.environ.setdefault("SUPABASE_URL", "https://test.supabase.co")
-os.environ.setdefault("SUPABASE_ANON_KEY", "test-anon-key")
-os.environ.setdefault("SUPABASE_SERVICE_ROLE_KEY", "test-service-key")
-os.environ.setdefault("OPENAI_API_KEY", "test-openai-key")
 
-from app.main import app
 from app.core.dependencies import get_current_user, get_db
+from app.main import create_app
 
+app = create_app()
 client = TestClient(app, raise_server_exceptions=False)
 
 
@@ -58,4 +55,3 @@ def test_check_credits_insufficient_returns_402():
     finally:
         app.dependency_overrides.pop(get_current_user, None)
         app.dependency_overrides.pop(get_db, None)
-

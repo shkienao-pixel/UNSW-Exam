@@ -10,6 +10,13 @@ class AppError(HTTPException):
         super().__init__(status_code=status_code, detail=detail)
 
 
+class MissingStudyMaterial(AppError):
+    """An explicit source request should never be silently answered from general knowledge."""
+
+    def __init__(self) -> None:
+        super().__init__("NO_STUDY_MATERIAL", 422)
+
+
 class NotFoundError(AppError):
     def __init__(self, resource: str = "Resource") -> None:
         super().__init__(f"{resource} not found", status.HTTP_404_NOT_FOUND)

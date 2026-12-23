@@ -1,0 +1,18 @@
+.file-practice .file-selection {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.file-selection svg {
+  flex: none;
+}
+.file-practice .fine {
+  line-height: 1.55;
+}

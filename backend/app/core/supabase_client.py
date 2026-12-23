@@ -1,71 +1,55 @@
-"""Supabase client singleton (service-role key — bypasses RLS)."""
+"""Separate database authority from short-lived user sign-in sessions."""
 
 from __future__ import annotations
 
-import logging
+import threading
 import time
+from collections.abc import Iterator
 
-import httpx
-from supabase import Client, create_client
+from fastapi import Request
+from supabase import Client, ClientOptions, SupabaseAuthClient, create_client
 
-from app.core.config import get_settings
-
-logger = logging.getLogger(__name__)
+from app.core.config import Settings, get_settings
 
 _client: Client | None = None
-_created_at: float = 0.0
-# 重建间隔：45 分钟（Supabase session JWT 有效期约 1 小时）
+_created_at = 0.0
+_lock = threading.Lock()
 _TTL = 45 * 60
 
 
 def _build_client() -> Client:
     cfg = get_settings()
-    client = create_client(cfg.supabase_url, cfg.supabase_service_role_key)
-    try:
-        client.storage._client.timeout = httpx.Timeout(120.0)
-    except Exception:
-        pass
-    return client
+    return create_client(
+        cfg.supabase_url,
+        cfg.supabase_service_role_key,
+        options=ClientOptions(
+            persist_session=False,
+            auto_refresh_token=False,
+            storage_client_timeout=120,
+        ),
+    )
 
 
 def get_supabase() -> Client:
-    """Return a Supabase client using the service-role key.
-
-    Rebuilds the client every 45 minutes so the internal session JWT never
-    expires mid-flight (Supabase issues ~1-hour session tokens on first use).
-    The service-role key bypasses Row Level Security; user-level isolation is
-    enforced in the service layer via explicit ``user_id`` filters.
-    """
+    """Process-scoped database, storage and admin client. Never sign a user in here."""
     global _client, _created_at
-    now = time.monotonic()
-    if _client is None or (now - _created_at) > _TTL:
-        _client = _build_client()
-        _created_at = now
-        logger.debug("Supabase client (re)created")
-    return _client
+    with _lock:
+        now = time.monotonic()
+        if _client is None or now - _created_at > _TTL:
+            _client = _build_client()
+            _created_at = now
+        return _client
 
 
-def restore_service_role_auth() -> None:
-    """Reset PostgREST AND Storage auth headers back to the service-role key.
-
-    supabase-py v2 listens to auth state changes and replaces both the PostgREST
-    and Storage Authorization headers with the newly signed-in user's JWT whenever
-    auth.sign_up() / auth.verify_otp() is called on the shared singleton client.
-    This causes subsequent operations to run under the user's JWT, which triggers
-    RLS violations for both DB and Storage even though service-role bypasses RLS.
-
-    Call this immediately after any supabase.auth.sign_up() / verify_otp() call,
-    and at the start of background tasks that do Storage operations.
-    """
-    global _client
-    if _client is not None:
-        cfg = get_settings()
-        bearer = f"Bearer {cfg.supabase_service_role_key}"
-        # Restore PostgREST
-        _client.postgrest.auth(cfg.supabase_service_role_key)
-        # Restore Storage client auth header (supabase-py v2)
-        try:
-            _client.storage._client.headers["Authorization"] = bearer
-        except Exception:
-            pass
-        logger.debug("PostgREST + Storage auth restored to service-role key")
+def get_auth_client(request: Request) -> Iterator[SupabaseAuthClient]:
+    """Session changes must never reach the service-role PostgREST or storage clients."""
+    cfg: Settings = request.app.state.settings
+    key = cfg.supabase_anon_key
+    with SupabaseAuthClient(
+        url=cfg.supabase_url.rstrip("/") + "/auth/v1",
+        headers={"apikey": key, "Authorization": f"Bearer {key}"},
+        auto_refresh_token=False,
+        persist_session=False,
+        flow_type="pkce",
+    ) as auth:
+        yield auth

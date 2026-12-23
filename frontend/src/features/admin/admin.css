@@ -1,0 +1,396 @@
+.admin-gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.admin-gate form {
+  max-width: 414px;
+  width: 100%;
+  padding: clamp(22px, 4vw, 36px);
+}
+.admin-gate h1 {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  font-weight: 670;
+}
+.admin-emblem {
+  color: var(--blue);
+  background: var(--blue-soft);
+  border-radius: 17px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-top: 20px;
+}
+.admin-shell {
+  min-height: 100dvh;
+  font-variant-numeric: tabular-nums;
+  --admin-pad: clamp(18px, 4vw, 64px);
+}
+.admin-bar {
+  display: flex;
+  align-items: center;
+  padding: calc(14px + var(--safe-t)) var(--admin-pad) 14px;
+  gap: 20px;
+  position: sticky;
+  top: 0;
+  background: var(--glass);
+  backdrop-filter: blur(28px) saturate(170%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  border-bottom: var(--divider);
+  z-index: 12;
+}
+.admin-bar > div {
+  margin-left: auto;
+}
+.admin-main {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  max-width: 1430px;
+  margin-inline: auto;
+  gap: clamp(22px, 4vw, 60px);
+  padding: clamp(26px, 3vw, 48px) var(--admin-pad) calc(60px + var(--safe-b));
+}
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 94px;
+  gap: 6px;
+  align-self: start;
+  max-height: calc(100dvh - 115px);
+  overflow: auto;
+}
+.admin-nav button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 13px 16px;
+  border-radius: 14px;
+  font-size: 15px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.admin-nav button:hover {
+  background: var(--hover);
+}
+.admin-nav button[aria-current] {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.admin-heading {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 6px;
+  min-height: 44px;
+}
+.admin-heading .picker-trigger,
+.admin-heading > svg {
+  display: none;
+}
+.admin-heading h1 {
+  font: 700 clamp(30px, 3.2vw, 40px) / 1.15 var(--display);
+  letter-spacing: -0.04em;
+  margin-bottom: 10px;
+}
+.admin-panel {
+  padding: 0 clamp(16px, 2vw, 26px);
+}
+.admin-panel > li,
+.admin-panel > article {
+  padding: 20px 0;
+  list-style: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-panel > li + li,
+.admin-panel > article + article {
+  border-top: var(--hairline);
+}
+.admin-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.admin-row > .admin-info {
+  flex: 1;
+  min-width: 0;
+}
+.admin-info strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 610;
+  letter-spacing: -0.01em;
+}
+.admin-info .fine {
+  margin-top: 5px;
+}
+.admin-row code,
+.admin-code {
+  font: 600 14px/1.45 var(--mono);
+  color: var(--blue);
+}
+.admin-row .tool:hover {
+  color: var(--blue);
+}
+.admin-row .tool.danger:hover {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.admin-icon {
+  background: var(--surface);
+  color: var(--muted);
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.admin-metrics {
+  display: flex;
+  padding: 22px 8px;
+}
+.admin-metrics > div {
+  flex: 1;
+  text-align: center;
+  padding-inline: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-metrics > div + div {
+  border-left: var(--divider);
+}
+.admin-metrics dd {
+  font-size: clamp(20px, 2.4vw, 30px);
+  font-weight: 640;
+  letter-spacing: -0.03em;
+  margin-top: 5px;
+}
+.admin-course-picker {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-course-picker .control {
+  flex: 1;
+  min-width: min(270px, 100%);
+  text-overflow: ellipsis;
+  border: none;
+  border-radius: 14px;
+  box-shadow: var(--lift);
+}
+.admin-course-picker .course-search {
+  flex: 1;
+  max-width: 280px;
+  min-width: min(170px, 100%);
+}
+.admin-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-toolbar .course-search {
+  flex: 1;
+  min-width: min(200px, 100%);
+}
+.admin-text {
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.admin-panel .muted {
+  font-weight: 450;
+}
+.admin-topic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 0 4px;
+}
+.admin-section-title {
+  font-weight: 620;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.admin-preview {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-bar [hidden],
+.admin-main [hidden] {
+  display: none !important;
+}
+.admin-shell .sheet-body fieldset,
+.admin-shell .sheet-body form {
+  min-width: 0;
+  padding: 0;
+}
+.admin-shell .sheet-body form > .sheet-actions button {
+  flex-basis: 120px;
+}
+@media (max-width: 900px) {
+  .admin-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding-top: 18px;
+  }
+  .admin-nav {
+    display: none;
+  }
+  .admin-heading > svg {
+    display: block;
+    color: var(--hint);
+    background: var(--hover);
+    padding: 3px;
+    border-radius: 50%;
+  }
+  .admin-heading .picker-trigger.control {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .admin-heading:has(:focus-visible) {
+    outline: 2px solid var(--blue);
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+  .admin-heading h1 {
+    margin-bottom: 0;
+  }
+  .admin-bar > .fine {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .admin-bar {
+    gap: 6px;
+  }
+  .admin-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .admin-row > .admin-info {
+    flex-basis: calc(100% - 58px);
+  }
+  .admin-row > .admin-actions {
+    flex: 1;
+    justify-content: end;
+  }
+  .admin-row .admin-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+  .admin-course-picker .course-search {
+    max-width: 100%;
+  }
+  .admin-metrics {
+    padding: 16px 2px;
+  }
+  .admin-metrics dt {
+    font-size: 12px;
+  }
+  .admin-metrics dd {
+    font-size: 18px;
+  }
+  .admin-bar .cluster {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
+  .admin-shell .control {
+    font-size: 16px;
+  }
+  .admin-shell .sheet-body {
+    min-width: 0;
+  }
+  .admin-toolbar > .course-search {
+    min-width: 155px;
+  }
+}
+
+.admin-file-filters .control {
+  width: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.admin-editor.control {
+  display: block;
+  width: 100%;
+  height: clamp(280px, 42vh, 530px);
+  padding: 18px;
+  resize: vertical;
+  font: 14px/1.72 var(--mono);
+  tab-size: 2;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.admin-shell main,
+.admin-shell main > div,
+.admin-shell .stack,
+.admin-shell .panel,
+.admin-shell .spread,
+.admin-shell .cluster {
+  min-width: 0;
+}
+.admin-shell .admin-preview .study-reader {
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-shell .admin-preview .guide-toc {
+  position: static;
+  max-height: 175px;
+}
+.admin-shell .admin-preview .guide-toc button {
+  white-space: normal;
+}
+@media (max-width: 650px) {
+  .admin-editor.control {
+    font-size: 16px;
+  }
+  .admin-file-filters .control {
+    flex: 1 1 auto;
+  }
+}
+
+.duplicate-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  border: var(--divider);
+  border-radius: 14px;
+  cursor: pointer;
+}
+.duplicate-row input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--blue);
+}
+.duplicate-row:has(:checked) {
+  background: var(--hover);
+}
+
+.admin-info .course-name {
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: 500;
+}

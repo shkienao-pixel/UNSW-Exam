@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>页面图册 · Exam Master</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="gallery.css" />
+    <script defer src="screens.js"></script>
+    <script defer src="gallery.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="mark.svg" width="32" height="32" alt="" /><strong>Exam Master</strong><span>页面图册</span>
+      </div>
+      <div role="group" class="modes" aria-label="查看设备">
+        <button type="button" data-mode="desktop" aria-pressed="true" title="1440 × 960 · 浅色">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2" />
+            <path d="M12 17v4M7 21h10" /></svg
+          >桌面<span> · 浅色</span>
+        </button>
+        <button type="button" data-mode="phone" aria-pressed="false" title="390 × 844 · 深色">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="3" />
+            <path d="M11 19h2" /></svg
+          >手机<span> · 深色</span>
+        </button>
+      </div>
+      <a class="live" href="http://127.0.0.1:3212/__preview/" target="_blank" rel="noreferrer"
+        >本机交互预览<svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="m6 18 12-12m0 10V6H8" /></svg
+      ></a>
+    </header>
+    <div class="layout">
+      <nav id="gallery" aria-label="页面目录"></nav>
+      <main>
+        <div class="titlebar">
+          <div class="heading" aria-live="polite" aria-atomic="true">
+            <h1 id="title">首页</h1>
+            <p id="description"></p>
+          </div>
+          <button
+            type="button"
+            aria-label="跳到页面"
+            id="jump"
+            aria-haspopup="dialog"
+            aria-controls="catalog"
+            aria-expanded="false"
+          >
+            <span id="jump-label"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div class="paging">
+            <button id="previous" title="上一页（←）" aria-label="上一页">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m15 5-7 7 7 7" />
+              </svg>
+            </button>
+            <output id="position"></output>
+            <button id="next" title="下一页（→）" aria-label="下一页">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 5 7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="stage">
+          <button type="button" class="frame" id="enlarge" aria-label="放大当前界面" aria-haspopup="dialog">
+            <img alt="首页" id="screen" width="1440" height="960" src="screens/landing-desktop.webp" />
+          </button>
+        </div>
+        <footer>
+          <span id="spec">1440 × 960</span>
+          <span>点击图片放大<span class="wide"> · 方向键切换页面</span></span>
+          <span>示例数据</span>
+        </footer>
+      </main>
+    </div>
+    <dialog aria-label="页面目录" id="catalog">
+      <div class="catalog-top">
+        <strong>页面目录</strong>
+        <button type="button" aria-label="关闭目录" id="close-catalog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M6 18 18 6" />
+          </svg>
+        </button>
+      </div>
+      <input
+        type="search"
+        id="search"
+        autocomplete="off"
+        aria-label="搜索页面"
+        placeholder="搜索页面或功能"
+      />
+      <p role="status" id="empty" hidden>没有匹配的页面</p>
+    </dialog>
+    <dialog aria-label="查看大图" id="detail">
+      <div class="viewer"><img id="large" alt="" /></div>
+      <button type="button" id="close" aria-label="关闭大图" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6l12 12M6 18 18 6" />
+        </svg>
+      </button>
+    </dialog>
+  </body>
+</html>

@@ -25,6 +25,10 @@ class Settings(BaseSettings):
 
     # Google Gemini (optional — can also be set via admin panel DB)
     gemini_api_key: str = ""
+    gemini_text_model: str = "gemini-3.1-pro-preview"
+    gemini_diagram_models: str = "gemini-nano-banana-3,gemini-3.1-flash-image"
+    classroom_gemini_model: str = "gemini-3.1-pro-preview"
+    classroom_openai_model: str = "gpt-4o"
 
     # DeepSeek (optional — can also be set via admin panel DB)
     deepseek_api_key: str = ""
@@ -36,14 +40,14 @@ class Settings(BaseSettings):
     # Storage
     supabase_storage_bucket: str = "artifacts"
 
-    # Admin secret (Streamlit uses this to bypass review)
+    # Admin access for the management console
     admin_secret: str = "change-me-in-production"
     # Optional second admin secret (comma-separated or a single extra value)
     admin_secret_extra: str = ""
 
     # Fernet key for encrypting LLM API keys at rest (32 url-safe base64 bytes).
     # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-    # Leave empty to disable encryption (plaintext fallback for backward compat).
+    # Needed to save new provider keys. Previously stored cleartext rows remain readable.
     api_key_encryption_key: str = ""
 
     @property
@@ -70,13 +74,14 @@ class Settings(BaseSettings):
     guest_password: str = ""
 
     # Term enrollment config
-    current_term: str = "T1"     # T1 | T2 | T3
+    current_term: str = "T1"  # T1 | T2 | T3
     current_year: int = 2026
-    enrollment_cost: int = 100   # credits to enroll in one course
+    enrollment_cost: int = 100  # credits to enroll in one course
     enrollment_max_per_term: int = 4
 
     # App
     app_env: str = "development"
+    frontend_url: str = "https://exammaster.tech"
     cors_origins: str = "http://localhost:3000,http://localhost:8501"
     generation_worker_enabled: bool = True
     generation_worker_poll_interval: float = 0.8

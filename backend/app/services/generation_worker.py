@@ -8,10 +8,20 @@ import os
 import socket
 from typing import Any
 
-# ── 进程锁：8 个 uvicorn worker 进程中只有 1 个真正运行 generation worker ──────
+from supabase import Client
+
+from app.core.config import get_settings
+from app.core.exceptions import InsufficientCreditsError
+from app.core.supabase_client import get_supabase
+from app.harness.factory import make_generation_harness
+from app.harness.types import GenerationRequest
+from app.services import job_service
+
+# ── 同一主机上只启动一个生成调度循环 ──────
 # 使用 fcntl 文件排他锁（Linux/macOS），Windows 开发环境 fallback 为始终允许
 try:
     import fcntl as _fcntl
+
     _HAS_FCNTL = True
 except ImportError:
     _HAS_FCNTL = False
@@ -25,88 +35,73 @@ def _try_acquire_worker_lock() -> bool:
     if not _HAS_FCNTL:
         return True  # Windows 开发环境：直接允许
     lock_path = "/tmp/exammaster_generation_worker.lock"
+    fd = None
     try:
-        fd = open(lock_path, "w")
+        fd = open(lock_path, "a")
         _fcntl.flock(fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
         _worker_lock_fd = fd  # 防止 GC 关闭文件（会自动释放锁）
         return True
-    except (IOError, OSError):
+    except OSError:
+        if fd is not None:
+            fd.close()
         return False
 
-from supabase import Client
-
-from app.core.config import get_settings
-from app.core.exceptions import InsufficientCreditsError
-from app.core.supabase_client import get_supabase
-from app.services import credit_service, job_service
 
 logger = logging.getLogger(__name__)
 
-# job_type → credit type（用于失败退款，与 credit_service.COSTS 中的 key 对应）
-_JOB_CREDIT_TYPE: dict[str, str] = {
-    "quiz":       "gen_quiz",
-    "flashcards": "gen_flashcards",
-    "exam_mock":  "gen_exam_mock",
-}
 
-
-async def _run_job(db: Client, job: dict[str, Any], worker_id: str) -> None:
-    job_id = job["id"]
-    job_type = str(job.get("job_type", ""))
-    user_id = str(job.get("user_id", ""))
-    course_id = str(job.get("course_id", ""))
+def _request(job: dict[str, Any]) -> GenerationRequest:
     payload = job.get("request_payload") or {}
-
-    from app.harness.factory import make_generation_harness
-    from app.harness.types import GenerationRequest
-
-    extra: dict[str, Any] = {}
-    if job_type == "exam_mock":
-        extra = {
-            "num_mcq":    int(payload.get("num_mcq", 10)),
-            "num_short":  int(payload.get("num_short", 5)),
-            "session_id": payload.get("session_id", ""),
-        }
-
-    request = GenerationRequest(
-        user_id=user_id,
-        course_id=course_id,
-        job_type=job_type,
-        job_id=job_id,
+    return GenerationRequest(
+        user_id=job["user_id"],
+        course_id=job["course_id"],
+        job_type=job["job_type"],
+        job_id=job["id"],
+        claim_id=job["claim_id"],
         scope_set_id=payload.get("scope_set_id"),
         artifact_ids=payload.get("artifact_ids"),
         num_questions=int(payload.get("num_questions", 10)),
         exclude_topics=list(payload.get("exclude_topics") or []),
-        extra=extra,
+        extra={
+            key: payload[key] for key in ("num_mcq", "num_short", "session_id") if key in payload
+        },
     )
-    harness = make_generation_harness(job_type, mode="async_job")
 
-    credit_type = _JOB_CREDIT_TYPE.get(job_type)
-    credit_spent = False
+
+async def _run_job(db: Client, job: dict[str, Any], worker_id: str) -> None:
     try:
-        # 幂等扣费在 DefaultOutputManager.persist() 内完成
-        result = await harness.run_async(db, request)
-        credit_spent = True  # persist() 内已扣费
-        logger.info("generation job done worker=%s job=%s output=%s", worker_id, job_id, result.output_id)
+        if job["job_type"] == "classroom":
+            from app.services.classroom_service import compose_lesson
 
-    except InsufficientCreditsError as e:
-        await asyncio.to_thread(
-            job_service.fail_job, db, job_id,
-            f"积分不足：当前 {e.balance} 积分，需要 {e.required} 积分"
-        )
+            lesson = await compose_lesson(db, job)
+            await asyncio.to_thread(
+                job_service.complete_job,
+                db,
+                job["id"],
+                job["claim_id"],
+                job["user_id"],
+                "classroom",
+                lesson,
+            )
+        else:
+            request = _request(job)
+            harness = make_generation_harness(request.job_type, mode="async_job")
+            await harness.run_async(db, request)
+        logger.info("generation done worker=%s job=%s", worker_id, job["id"])
+        return
+    except job_service.LostClaim:
+        logger.info("ignoring stale result job=%s", job["id"])
+        return
+    except InsufficientCreditsError as error:
+        message = error.detail
     except Exception as exc:
-        logger.error("generation job failed worker=%s job=%s err=%s", worker_id, job_id, exc, exc_info=True)
-        if credit_spent and credit_type:
-            cost = credit_service.COSTS.get(credit_type, 1)
-            try:
-                await asyncio.to_thread(
-                    credit_service.earn, db, user_id, cost, "refund", job_id,
-                    f"{credit_type} 生成失败退款"
-                )
-            except Exception as refund_err:
-                logger.error("credit refund failed job=%s: %s", job_id, refund_err)
-        safe_msg = f"{type(exc).__name__}: 生成失败，请重试或联系管理员"
-        await asyncio.to_thread(job_service.fail_job, db, job_id, safe_msg)
+        logger.error(
+            "generation failed worker=%s job=%s reason=%s", worker_id, job["id"], type(exc).__name__
+        )
+        message = "生成失败，请稍后重试。"
+    # A lost response from complete_generation is safe: the database will
+    # reject any failure transition (and refund) if commit already succeeded.
+    await asyncio.to_thread(job_service.fail_job, db, job, message)
 
 
 async def _dispatch_loop(worker_id: str) -> None:
@@ -141,7 +136,6 @@ async def _dispatch_loop(worker_id: str) -> None:
                     logger.warning("stale-job reclaim failed: %s", exc)
                 last_reclaim = now
 
-            claimed_any = False
             while len(inflight) < max_concurrency:
                 try:
                     job = await asyncio.to_thread(job_service.claim_next_pending_job, db)
@@ -150,16 +144,17 @@ async def _dispatch_loop(worker_id: str) -> None:
                     break
                 if not job:
                     break
-                claimed_any = True
                 task = asyncio.create_task(_run_job(db, job, worker_id))
                 inflight.add(task)
-                task.add_done_callback(inflight.discard)
 
-            if not inflight and not claimed_any:
+            if not inflight:
                 await asyncio.sleep(poll_interval)
                 continue
 
-            done, _ = await asyncio.wait(inflight, timeout=poll_interval, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(
+                inflight, timeout=poll_interval, return_when=asyncio.FIRST_COMPLETED
+            )
+            inflight.difference_update(done)
             for task in done:
                 try:
                     task.result()
@@ -191,7 +186,9 @@ def start_generation_worker() -> list[asyncio.Task]:
         return []
 
     if not _try_acquire_worker_lock():
-        logger.info("generation worker: lock held by another process (pid=%s), skipping", os.getpid())
+        logger.info(
+            "generation worker: lock held by another process (pid=%s), skipping", os.getpid()
+        )
         return []
 
     worker_id = f"{socket.gethostname()}-{os.getpid()}"
@@ -201,7 +198,11 @@ def start_generation_worker() -> list[asyncio.Task]:
 
 
 async def stop_generation_workers(tasks: list[asyncio.Task]) -> None:
+    global _worker_lock_fd
     for task in tasks:
         task.cancel()
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)
+        if _worker_lock_fd is not None:
+            _worker_lock_fd.close()
+            _worker_lock_fd = None

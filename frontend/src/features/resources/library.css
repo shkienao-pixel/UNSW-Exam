@@ -1,0 +1,167 @@
+.file-filters {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.file-filters .course-search {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.file-filters .file-types {
+  flex-basis: 100%;
+}
+.file-types {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 4px;
+}
+.file-types button {
+  flex: 0 0 auto;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 550;
+}
+.file-types button:hover {
+  background: var(--hover);
+}
+.file-types button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+.file-types button span {
+  font-size: 12px;
+  font-weight: 400;
+  padding-left: 3px;
+}
+.library-list {
+  padding-inline: 24px;
+}
+.file-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 17px;
+  border-bottom: var(--hairline);
+  padding: 18px 0;
+}
+.file-row:last-child {
+  border: none;
+}
+.file-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-info h2 {
+  font-size: 15px;
+  font-weight: 580;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  margin-bottom: 5px;
+  text-wrap: pretty;
+}
+.file-glyph {
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  background: var(--blue-soft);
+  width: 42px;
+  height: 46px;
+  border-radius: 11px;
+}
+.file-glyph.pdf {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.drop-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 168px;
+  padding: 20px;
+  cursor: pointer;
+  border: 1px dashed var(--hint);
+  border-radius: 17px;
+  color: var(--blue);
+}
+.drop-area:hover,
+.drop-area.over {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+}
+.upload-list {
+  max-height: 220px;
+  overflow: auto;
+}
+.upload-list li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+  font-size: 14px;
+}
+.upload-list [role='alert'] {
+  color: var(--red);
+}
+@media (max-width: 620px) {
+  .file-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+  }
+  .file-actions .btn {
+    padding-inline: 10px;
+  }
+  .file-actions .tinted {
+    grid-column: 1 / -1;
+  }
+  .file-row {
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+  }
+  .file-row > .cluster {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  .library-list {
+    padding: 0 16px;
+  }
+  .file-filters .course-search {
+    width: 100%;
+  }
+  .file-filters {
+    gap: 6px;
+  }
+  .file-glyph {
+    align-self: start;
+  }
+  .file-upload .control {
+    width: 100%;
+  }
+}
+.file-types {
+  scroll-padding-inline: 10px;
+}
+.file-types button:focus-visible {
+  outline-offset: 0;
+}
+@media (max-width: 620px) {
+  .file-types {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0;
+  }
+  .file-types button {
+    padding: 9px 10px;
+    background: var(--paper);
+  }
+}

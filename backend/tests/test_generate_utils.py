@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import json
-import sys
 import os
+import sys
 
 # Ensure app package is importable
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from app.services.generate_service import _extract_json, _sources_note
 
-
 # ── _extract_json ─────────────────────────────────────────────────────────────
+
 
 class TestExtractJson:
     def test_plain_array(self):
@@ -36,26 +36,26 @@ class TestExtractJson:
     def test_leading_text_before_array(self):
         raw = 'Here are the questions:\n[{"q":"Q1"}]'
         result = _extract_json(raw)
-        assert result.startswith('[')
+        assert result.startswith("[")
         assert json.loads(result) == [{"q": "Q1"}]
 
     def test_leading_text_before_object(self):
         raw = 'Sure, here you go:\n{"key":"value"}'
         result = _extract_json(raw)
-        assert result.startswith('{')
+        assert result.startswith("{")
         assert json.loads(result) == {"key": "value"}
 
     def test_trailing_text_trimmed_from_array(self):
         raw = '[{"a":1}] \nSome extra text after'
         result = _extract_json(raw)
         # Should end at the last ]
-        assert result.endswith(']')
+        assert result.endswith("]")
         assert json.loads(result) == [{"a": 1}]
 
     def test_trailing_text_trimmed_from_object(self):
         raw = '{"x":2}\nExtra stuff'
         result = _extract_json(raw)
-        assert result.endswith('}')
+        assert result.endswith("}")
         assert json.loads(result) == {"x": 2}
 
     def test_empty_string(self):
@@ -67,17 +67,17 @@ class TestExtractJson:
         assert result == ""
 
     def test_nested_array(self):
-        raw = '[[1,2],[3,4]]'
+        raw = "[[1,2],[3,4]]"
         result = _extract_json(raw)
         assert json.loads(result) == [[1, 2], [3, 4]]
 
     def test_multiline_json_array(self):
-        raw = '''```json
+        raw = """```json
 [
   {"question": "What is X?", "options": ["A", "B", "C", "D"], "answer": "A"},
   {"question": "What is Y?", "options": ["A", "B", "C", "D"], "answer": "B"}
 ]
-```'''
+```"""
         result = _extract_json(raw)
         data = json.loads(result)
         assert len(data) == 2
@@ -91,6 +91,7 @@ class TestExtractJson:
 
 
 # ── _sources_note ─────────────────────────────────────────────────────────────
+
 
 class TestSourcesNote:
     def test_empty_sources(self):

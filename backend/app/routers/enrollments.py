@@ -8,13 +8,12 @@ GET  /enrollments/check/{course_id} -> is enrolled in this course
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from supabase import Client
 
 from app.core.config import get_settings
-from app.core.dependencies import get_current_user, get_db
-from app.core.exceptions import AppError, InsufficientCreditsError
+from app.core.dependencies import get_current_user, get_db, require_member
 from app.services import enrollment_service
 
 router = APIRouter()
@@ -32,7 +31,9 @@ def get_status(
     """Return current term config + user's enrolled course ids."""
     cfg = get_settings()
     term, year = enrollment_service.get_current_term()
-    enrolled_ids = list(enrollment_service.get_enrolled_course_ids(db, current_user["id"], term, year))
+    enrolled_ids = list(
+        enrollment_service.get_enrolled_course_ids(db, current_user["id"], term, year)
+    )
     return {
         "current_term": term,
         "current_year": year,
@@ -56,14 +57,11 @@ def list_my_enrollments(
 @router.post("")
 def enroll_course(
     body: EnrollRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_member),
     db: Client = Depends(get_db),
 ) -> dict:
     term, year = enrollment_service.get_current_term()
-    try:
-        row = enrollment_service.enroll(db, current_user["id"], body.course_id, term, year)
-    except AppError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    row = enrollment_service.enroll(db, current_user["id"], body.course_id, term, year)
     return {"ok": True, "enrollment": row, "term": term, "year": year}
 
 

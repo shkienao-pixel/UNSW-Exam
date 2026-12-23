@@ -1,0 +1,235 @@
+.study-reader {
+  min-width: 0;
+  container: guide / inline-size;
+  display: grid;
+  gap: clamp(22px, 3vw, 32px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.study-reader.with-toc {
+  grid-template-columns: minmax(162px, 23%) minmax(0, 1fr);
+}
+.study-reader [data-heading],
+.guide-prose :is(h1, h2, h3) {
+  scroll-margin-top: 20px;
+}
+.guide-toc {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: calc(100dvh - 160px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.guide-toc h2 {
+  padding: 0 12px 12px;
+}
+.guide-toc button:not(.picker-trigger) {
+  text-align: start;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+  padding: 9px 12px;
+  border-radius: 11px;
+  overflow-wrap: anywhere;
+}
+.guide-toc button:not(.picker-trigger):hover {
+  background: var(--hover);
+}
+.guide-toc button:not(.picker-trigger)[aria-current] {
+  color: var(--blue);
+  background: var(--blue-soft);
+  font-weight: 600;
+}
+.guide-toc button:not(.picker-trigger)[data-level='2'] {
+  padding-left: 22px;
+}
+.guide-toc button:not(.picker-trigger)[data-level='3'] {
+  padding-left: 34px;
+  font-size: 13px;
+}
+.guide-toc .picker-trigger {
+  display: none;
+}
+.guide-body {
+  width: 100%;
+  max-width: 840px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.guide-body .guide-prose {
+  padding: clamp(20px, 4vw, 44px);
+}
+.guide-intro > .section-title {
+  margin: 0 0 12px;
+}
+.guide-intro > .section-title:last-child {
+  margin: 0;
+}
+.guide-chapter > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  cursor: pointer;
+  padding: clamp(18px, 2vw, 26px);
+  font-size: 18px;
+}
+.guide-chapter > summary h2 {
+  font-size: inherit;
+  font-weight: 650;
+}
+.guide-chapter > summary::-webkit-details-marker {
+  display: none;
+}
+.guide-chapter > summary > svg {
+  grid-column: 4;
+  color: var(--hint);
+  transition: transform 0.18s;
+}
+.guide-chapter[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.guide-chapter .weight-high {
+  color: var(--orange);
+  background: var(--orange-soft);
+}
+.guide-chapter .weight-low {
+  color: var(--muted);
+  background: var(--surface);
+}
+.guide-copy {
+  margin: 0 clamp(18px, 2vw, 26px);
+  border-top: var(--hairline);
+  padding-block: 18px 24px;
+}
+.guide-copy > section {
+  margin-top: 1.4em;
+}
+.guide-copy h3 {
+  font-size: 1.05em;
+  font-weight: 630;
+}
+.guide-term {
+  background: var(--surface);
+  border-radius: 12px;
+  margin: 7px 0;
+  padding-inline: 14px;
+}
+.guide-term summary {
+  color: var(--blue);
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 540;
+}
+.guide-term > div {
+  padding-bottom: 12px;
+}
+.guide-aside {
+  background: var(--blue-soft);
+  border-radius: 16px;
+  padding: 16px 20px;
+}
+.guide-aside.tips {
+  background: var(--green-soft);
+}
+.guide-aside.mistakes {
+  background: var(--orange-soft);
+}
+.guide-aside h3 {
+  color: var(--blue);
+}
+.guide-aside.tips h3 {
+  color: var(--green);
+}
+.guide-aside.mistakes h3 {
+  color: var(--orange);
+}
+.guide-formula {
+  background: var(--surface);
+  padding: 15px;
+  border-radius: 12px;
+  margin-block: 8px;
+}
+.guide-source {
+  font-family: var(--mono);
+  font-size: 14px;
+  white-space: pre-wrap;
+  max-width: 100%;
+  overflow: auto;
+}
+@container guide (max-width:720px) {
+  .guide-toc {
+    position: static;
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .guide-toc h2 {
+    padding: 0 8px 0 0;
+  }
+  .guide-toc button:not(.picker-trigger) {
+    display: none;
+  }
+  .guide-toc .picker-trigger {
+    display: flex;
+    width: 100%;
+  }
+  .guide-body {
+    grid-column: 1/-1;
+  }
+}
+@container guide (max-width:500px) {
+  .guide-chapter > summary {
+    gap: 9px;
+    font-size: 17px;
+  }
+  .guide-chapter > summary .pill {
+    grid-column: 2/4;
+    grid-row: 2;
+    justify-self: start;
+  }
+  .guide-chapter > summary > svg {
+    grid-row: 1;
+  }
+  .guide-chapter > summary h2 {
+    grid-column: 2/4;
+  }
+}
+
+.guide-body > .spread {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.guide-body .parallel-answer {
+  font-size: 15px;
+}
+.guide-body .parallel-plain {
+  text-wrap: pretty;
+}
+.guide-copy .parallel-line .parallel-label {
+  margin: 0;
+}
+.guide-body .parallel-answer .parallel-body .readable {
+  font-size: inherit;
+}
+.guide-chapter > summary h2 {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@container guide (min-width:880px) {
+  .guide-body .parallel-answer:has(.parallel-line + .parallel-line) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 22px;
+  }
+  .guide-body .parallel-answer .parallel-line + .parallel-line {
+    padding: 0 0 0 22px;
+    border: 0;
+    border-left: var(--divider);
+  }
+}

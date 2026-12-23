@@ -14,11 +14,12 @@ import math
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from supabase import Client
 
-from app.core.dependencies import get_current_user, get_db
+from app.core.dependencies import get_current_user, get_db, require_member
+from app.services.review_progress import save_updates
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -26,10 +27,11 @@ logger = logging.getLogger(__name__)
 
 # ── Request schemas ───────────────────────────────────────────────────────────
 
+
 class ReviewSettingsBody(BaseModel):
     course_id: str
-    review_start_at: Optional[str] = None   # ISO 8601 datetime string
-    exam_at: Optional[str] = None           # ISO 8601 datetime string
+    review_start_at: Optional[str] = None  # ISO 8601 datetime string
+    exam_at: Optional[str] = None  # ISO 8601 datetime string
 
 
 class NodeProgressItem(BaseModel):
@@ -66,6 +68,7 @@ class TodayPlanBody(BaseModel):
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
+
 @router.get("/review/settings")
 def get_settings(
     course_id: str = Query(...),
@@ -98,16 +101,10 @@ def get_settings(
 @router.post("/review/settings")
 def save_settings(
     body: ReviewSettingsBody,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_member),
     supabase: Client = Depends(get_db),
 ) -> dict[str, Any]:
-    """Upsert review settings for the current user + course.
-
-    Bug 4 fix: wrapped in try/except — Supabase upsert failures (e.g. migration not
-    yet applied, network error) now return a proper 422 instead of an unhandled 500.
-    Reminder: run backend/migrations/009_review_plan.sql in Supabase dashboard first.
-    """
-    from fastapi import HTTPException
+    """Only acknowledge a save when we can return the persisted settings."""
     user_id = current_user["id"]
     now = datetime.now(timezone.utc).isoformat()
 
@@ -116,11 +113,11 @@ def save_settings(
             supabase.table("course_review_settings")
             .upsert(
                 {
-                    "user_id":          user_id,
-                    "course_id":        body.course_id,
-                    "review_start_at":  body.review_start_at,
-                    "exam_at":          body.exam_at,
-                    "updated_at":       now,
+                    "user_id": user_id,
+                    "course_id": body.course_id,
+                    "review_start_at": body.review_start_at,
+                    "exam_at": body.exam_at,
+                    "updated_at": now,
                 },
                 on_conflict="user_id,course_id",
             )
@@ -138,13 +135,11 @@ def save_settings(
             .limit(1)
             .execute()
         )
-        return (fetch.data or [{}])[0]
+        if fetch.data:
+            return fetch.data[0]
     except Exception as exc:
-        logger.error("save_settings failed (check migration 009): %s", exc, exc_info=True)
-        raise HTTPException(
-            status_code=422,
-            detail=f"保存失败：{str(exc)[:200]}。请确认 migrations/009_review_plan.sql 已在 Supabase 中执行。",
-        )
+        logger.warning("Review settings write failed (%s)", type(exc).__name__)
+    raise HTTPException(status_code=503, detail="Could not confirm saved review settings.")
 
 
 @router.get("/review/progress")
@@ -168,41 +163,17 @@ def get_progress(
 @router.post("/review/progress")
 def save_progress(
     body: ProgressBody,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_member),
     supabase: Client = Depends(get_db),
 ) -> dict[str, Any]:
     """Batch upsert node progress. Only provided fields are updated."""
-    user_id = current_user["id"]
-    now = datetime.now(timezone.utc).isoformat()
-
-    rows: list[dict] = []
-    for u in body.updates:
-        row: dict = {
-            "user_id": user_id,
-            "course_id": body.course_id,
-            "node_id": u.node_id,
-            "updated_at": now,
-        }
-        if u.done is not None:
-            row["done"] = u.done
-        if u.priority is not None:
-            row["priority"] = u.priority
-        if u.estimate_minutes is not None:
-            row["estimate_minutes"] = u.estimate_minutes
-        if u.status is not None:
-            row["status"] = u.status
-        if u.last_reviewed_at is not None:
-            row["last_reviewed_at"] = u.last_reviewed_at
-        if u.next_review_at is not None:
-            row["next_review_at"] = u.next_review_at
-        rows.append(row)
-
-    if rows:
-        supabase.table("course_review_nodes").upsert(
-            rows, on_conflict="user_id,course_id,node_id"
-        ).execute()
-
-    return {"ok": True, "updated": len(rows)}
+    updated = save_updates(
+        supabase,
+        current_user["id"],
+        body.course_id,
+        [item.model_dump(exclude_unset=True) for item in body.updates],
+    )
+    return {"ok": True, "updated": updated}
 
 
 @router.post("/review/today_plan")
@@ -239,7 +210,11 @@ def get_today_plan(
             exam_dt = datetime.fromisoformat(exam_at_str.replace("Z", "+00:00"))
             remaining_days = max(1, (exam_dt - datetime.now(timezone.utc)).days + 1)
         except Exception as exc:
-            logger.warning("failed to parse exam_at '%s', using default remaining_days=30: %s", exam_at_str, exc)
+            logger.warning(
+                "failed to parse exam_at '%s', using default remaining_days=30: %s",
+                exam_at_str,
+                exc,
+            )
 
     # ── Filter undone nodes ───────────────────────────────────────────────────
     undone = [n for n in body.outline_nodes if not n.done]
@@ -262,9 +237,7 @@ def get_today_plan(
         .eq("course_id", body.course_id)
         .execute()
     )
-    progress_map: dict[str, dict] = {
-        p["node_id"]: p for p in (progress_resp.data or [])
-    }
+    progress_map: dict[str, dict] = {p["node_id"]: p for p in (progress_resp.data or [])}
 
     now_iso = datetime.now(timezone.utc).isoformat()
 

@@ -1,0 +1,130 @@
+.source-choice,
+.source-list,
+.source-groups {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+}
+.source-choice {
+  margin-top: 16px;
+}
+.source-choice .segments {
+  width: 100%;
+}
+.source-choice .segments button {
+  flex: 1;
+}
+.source-scroll {
+  max-height: min(272px, 34dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: var(--hairline);
+  border-radius: var(--compact-radius);
+  padding: 0 13px;
+}
+.source-scroll:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.source-scroll > .fine {
+  padding: 12px 0;
+}
+.source-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 54px;
+  padding: 11px 1px;
+  cursor: pointer;
+  color: var(--ink);
+  text-align: left;
+  width: 100%;
+}
+.source-row + .source-row {
+  border-top: var(--hairline);
+}
+.source-row input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--blue);
+}
+.source-row > span {
+  min-width: 0;
+  flex: 1;
+}
+.source-row b,
+.source-row small {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.source-row b {
+  font-size: 14px;
+  font-weight: 520;
+}
+.source-row small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.source-row:has(input:checked) b,
+.source-row[aria-pressed='true'],
+.source-row:not(:disabled):hover b {
+  color: var(--blue);
+}
+.source-row:focus-visible {
+  outline-offset: -2px;
+}
+.source-row:disabled {
+  cursor: default;
+}
+.source-groups .source-row > .tool {
+  flex: none;
+}
+.source-title {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.source-groups .btn {
+  white-space: normal;
+}
+.source-groups .field {
+  display: grid;
+  min-width: 0;
+}
+.source-groups .source-scroll:has(.source-link) {
+  max-height: min(400px, 47dvh);
+}
+.source-link {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding-block: 6px;
+}
+.source-link span {
+  min-width: 0;
+}
+.source-label {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .source-row {
+    gap: 8px;
+  }
+  .source-choice {
+    font-size: 13px;
+  }
+  .source-scroll {
+    padding: 0 10px;
+  }
+}
