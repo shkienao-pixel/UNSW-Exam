@@ -269,6 +269,33 @@ def assemble_draft(
     raise ValueError("Could not produce a complete set")
 
 
+def _lecture_sections(context: ResolvedContext, n: int) -> list[str]:
+    """Split one long, already selected PDF only at real excerpt boundaries."""
+    if len(context.sources) != 1 or n < 8:
+        return []
+    source = context.sources[0]
+    if not source["file_name"].lower().endswith(".pdf"):
+        return []
+    hits = [
+        hit
+        for hit in context.chunks
+        if hit.get("artifact_id") == source["artifact_id"] and hit.get("content", "").strip()
+    ]
+    if all(isinstance(hit.get("chunk_index"), int) for hit in hits):
+        hits.sort(key=lambda hit: hit["chunk_index"])
+    chunks = list(dict.fromkeys(hit["content"].strip() for hit in hits))
+    groups = 3 if n >= 12 else 2
+    if len(chunks) < groups * 3:
+        return []
+    sections = [
+        "\n\n".join(chunks[len(chunks) * i // groups : len(chunks) * (i + 1) // groups])
+        for i in range(groups)
+    ]
+    if any(len(part) < 1200 or len(set(part.casefold().split())) < 80 for part in sections):
+        return []
+    return sections
+
+
 def _collection(
     db: Client, request: GenerationRequest, context: ResolvedContext, *, quiz: bool
 ) -> list[dict]:
@@ -277,13 +304,23 @@ def _collection(
     evidence = _evidence(context)
     if not evidence.strip():
         raise ValueError("No study material")
-    if quiz:
-        task = (
-            f"Write exactly {n} new four-option MCQs from the supplied material. "
-            f"For at least {(n + 1) // 2} use a new numerical or concrete applied scenario "
-            "in which changing the inputs changes the answer. Cover the beginning, middle and end of the material. "
-            "Use short explicit givens and include the decisive calculation in both explanations."
+
+    def assignment(size: int) -> str:
+        if quiz:
+            return (
+                f"Write exactly {size} new four-option MCQs from the supplied material. "
+                f"For at least {(size + 1) // 2} use a new numerical or concrete applied scenario "
+                "in which changing the inputs changes the answer. Cover the beginning, middle and end of the material. "
+                "Use short explicit givens and include the decisive calculation in both explanations."
+            )
+        return (
+            f"Write exactly {size} flashcards from the supplied material. "
+            f"Start with a concept recall question. Interleave {(size + 1) // 2} recall prompts with {size // 2} applied four-option MCQs. "
+            "Each card must teach a different skill. Use examples a student can solve in under one minute."
         )
+
+    task = assignment(n)
+    if quiz:
         schema = (
             'Use {"question":"...","options":["...","...","...","..."],"answer":"A","explanation":"...",'
             '"source_file":"exact filename","anchor":"a short verbatim phrase from the supporting excerpt"}. '
@@ -291,11 +328,6 @@ def _collection(
             "Do not invent a citation. Never paraphrase an anchor. "
         )
     else:
-        task = (
-            f"Write exactly {n} flashcards from the supplied material. "
-            "Start with a concept recall question. Interleave 8 recall prompts with 7 applied four-option MCQs. "
-            "Each card must teach a different skill. Use examples a student can solve in under one minute."
-        )
         schema = (
             'Use {"type":"vocab","front":"...","back":"..."} or '
             '{"type":"mcq","question":"...","options":["...","...","...","..."],"answer":"A","explanation":"..."}. '
@@ -310,20 +342,64 @@ def _collection(
             "If topics are excluded, avoid those. Never infer details from missing slide images.",
         )
     )
-    payload = json.dumps(
-        {
-            "filenames": [x["file_name"] for x in context.sources],
-            "excluded_topics": [str(x)[:180] for x in request.exclude_topics[:20]],
-            "course_material": evidence,
-        },
-        ensure_ascii=False,
-    )
     validator = _quiz if quiz else _cards
 
     def parse(row):
-        return "mcq" if quiz else "flashcard", validator.validate_python([row])[0].model_dump()
+        item = validator.validate_python([row])[0].model_dump()
+        return "mcq" if quiz else item["type"], item
 
-    draft = assemble_draft(model, task, system, payload, {"mcq" if quiz else "flashcard": n}, parse)
+    def compose(size: int, material: str, *, strict: bool = False):
+        payload = json.dumps(
+            {
+                "filenames": [x["file_name"] for x in context.sources],
+                "excluded_topics": [str(x)[:180] for x in request.exclude_topics[:20]],
+                "course_material": material,
+            },
+            ensure_ascii=False,
+        )
+        if quiz or strict:
+            quotas = {"mcq": size} if quiz else {"vocab": (size + 1) // 2, "mcq": size // 2}
+            return assemble_draft(model, assignment(size), system, payload, quotas, parse)
+        # Older OpenAI decks can have either kind of card in any proportion.
+        return assemble_draft(
+            model,
+            assignment(size),
+            system,
+            payload,
+            {"flashcard": size},
+            lambda row: ("flashcard", parse(row)[1]),
+        )
+
+    from app.services.study_models import uses_deepseek
+
+    sections = _lecture_sections(context, n) if uses_deepseek() else []
+    if sections:
+        from concurrent.futures import ThreadPoolExecutor
+
+        from app.services.study_progress import Stage, report
+
+        report(Stage.DRAFTING)
+        # Disjoint excerpts reduce serial generation time. If a section is mostly
+        # diagrams, use the complete selection, never expand to unrelated files.
+        sizes = [n // len(sections) + int(i < n % len(sections)) for i in range(len(sections))]
+        if not quiz:
+            sizes = [6, 5, 4]  # Exactly eight recall cards and seven applied questions.
+
+        def section(i):
+            try:
+                return compose(sizes[i], sections[i], strict=True)
+            except ValueError:
+                return compose(sizes[i], evidence, strict=True)
+
+        with ThreadPoolExecutor(max_workers=len(sections)) as pool:
+            draft = [item for group in pool.map(section, range(len(sections))) for item in group]
+    else:
+        draft = compose(n, evidence, strict=uses_deepseek())
+
+    if not quiz and uses_deepseek():
+        words = [item for item in draft if item["type"] == "vocab"]
+        choices = [item for item in draft if item["type"] == "mcq"]
+        draft = [row for i, word in enumerate(words) for row in [word, *choices[i : i + 1]]]
     checked = review(model, task + " " + schema, evidence, draft)
     items = [item.model_dump() for item in validator.validate_python(checked)]
     return finalize(items, n, evidence=evidence)

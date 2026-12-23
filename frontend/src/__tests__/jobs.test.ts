@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, vi, expect, test } from 'vitest'
 import { JobQueue } from '@/features/jobs/queue'
+import { stageText } from '@/features/jobs/milestones'
 import { persist, restored, forget, fromEarlierRelease } from '@/features/jobs/pending'
 import { inspect } from '@/lib/http/jobs'
 
@@ -90,4 +91,25 @@ test('definite rejection leaves neither a paid job nor a pending handle', async 
   await vi.advanceTimersByTimeAsync(5000)
   expect(send).toHaveBeenCalledOnce()
   stop()
+})
+
+test.each([
+  [8, '读取课程资料', 'Reading materials'],
+  [25, '编写题目', 'Writing questions'],
+  [60, '独立验算', 'Solving independently'],
+  [75, '核对双语解析', 'Checking explanations'],
+  [85, '重新验题', 'Rechecking changes'],
+  [95, '保存题组', 'Saving set'],
+] as const)('shows verified generation milestone %i in both languages', (progress, zh, en) => {
+  const job = { ...handle, status: 'pending', progress } as const
+  expect(stageText(job, true)).toBe(zh)
+  expect(stageText(job, false)).toBe(en)
+  expect(stageText({ ...job, kind: 'classroom' }, true)).toBeUndefined()
+})
+test('never invent a worker stage from a queued, unknown or unconfirmed state', () => {
+  expect(stageText(undefined, true)).toBeUndefined()
+  expect(stageText({ ...handle, status: 'pending', progress: 99 }, true)).toBeUndefined()
+  expect(stageText({ ...handle, status: 'pending' }, true)).toBeUndefined()
+  expect(stageText({ ...handle, status: 'checking' }, true)).toBeUndefined()
+  expect(stageText({ ...handle, status: 'done', result: 'saved' }, true)).toBeUndefined()
 })

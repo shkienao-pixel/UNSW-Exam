@@ -62,10 +62,13 @@ class StudyModel:
         default: str = "gpt-5.4",
         fast: bool = False,
         thinking: bool = False,
+        editor: bool = False,
         **kwargs,
     ) -> dict:
+        name = self.name(default, fast=fast)
         if self.provider == "deepseek":
-            # Allocate reasoning only for independent solving and mathematical corrections.
+            if editor:
+                name = get_settings().deepseek_review_model.strip() or name
             kwargs["extra_body"] = {"thinking": {"type": "enabled" if thinking else "disabled"}}
             if thinking:
                 kwargs.pop("temperature", None)
@@ -73,7 +76,7 @@ class StudyModel:
                 kwargs["reasoning_effort"] = "high"
             if "max_completion_tokens" in kwargs:
                 kwargs["max_tokens"] = kwargs.pop("max_completion_tokens")
-        return {"model": self.name(default, fast=fast), "messages": messages, **kwargs}
+        return {"model": name, "messages": messages, **kwargs}
 
     def complete(self, *, timeout: float = 120, **kwargs) -> str:
         with self.connection(timeout) as client:

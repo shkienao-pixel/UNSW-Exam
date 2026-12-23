@@ -94,6 +94,7 @@ def _grade_short_answers_batch(
         raw = model.complete(
             default="gpt-4o" if image else "gpt-4o-mini",
             fast=bool(image),
+            editor=not image,
             messages=[{"role": "system", "content": _RUBRIC}, {"role": "user", "content": content}],
             temperature=0.1,
         )

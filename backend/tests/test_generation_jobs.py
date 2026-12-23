@@ -178,7 +178,13 @@ def test_mock_uses_real_papers_without_an_extra_document_search():
         draft.assert_called_once_with(db, "course", data["request_payload"])
         assert commit.call_args.args[-1]["questions"] == rows
         fail.assert_not_called()
-        db.table.assert_not_called()
+        # These are progress receipts. No extra document search or unrelated writes.
+        assert [call.args for call in db.table.call_args_list] == [("generation_jobs",)] * 2
+        db.table.return_value.select.assert_not_called()
+        updates = db.table.return_value.update.call_args_list
+        assert [call.args[0]["request_payload"] for call in updates] == [
+            {**data["request_payload"], "progress": value} for value in (8, 95)
+        ]
 
 
 def test_request_recovery_is_read_only_and_returns_only_owned_identifiers(api):

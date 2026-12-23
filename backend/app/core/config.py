@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     study_provider: Literal["openai", "deepseek"] = "openai"
     deepseek_study_model: str = "deepseek-v4-pro"
     deepseek_fast_model: str = "deepseek-flash"
+    deepseek_review_model: str = ""
     study_embeddings: bool = True
 
     # DeepSeek (optional — can also be set via admin panel DB)

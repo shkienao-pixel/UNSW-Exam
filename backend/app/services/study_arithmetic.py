@@ -67,7 +67,9 @@ def inconsistent_sum(text: str) -> bool:
             continue
         # No partial matches after operators, mathematical identifiers or commas.
         before = text[: m.start()].rstrip()
-        if before.endswith(("+", "-", "*", "/", "^", "%", "(", "π", "√", "log", "ln")):
+        if before.endswith(
+            ("+", "-", "*", "/", "^", "%", "(", "π", "√", "·", "⋅", "±")
+        ) or re.search(r"(?:\b(?:log|log10|ln|sin|cos|tan|sqrt|exp)|\d\s*[xX])$", before):
             continue
         if before.endswith(",") and len(before) > 1 and before[-2].isdigit():
             continue
@@ -81,3 +83,37 @@ def inconsistent_sum(text: str) -> bool:
         if not math.isclose(expected, got, rel_tol=1e-10, abs_tol=0.501 * 10**-digits):
             return True
     return False
+
+
+# Explicit comparisons can change the result at a decision boundary. Do not require
+# a word-for-word translation or a particular ordering of the calculation steps.
+_DECIMAL = r"-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
+_COMPARE = re.compile(rf"(<=|>=|!=|<|>)\s*({_DECIMAL})")
+_STANDALONE = re.compile(rf"(?<![a-zA-Z0-9_.])({_DECIMAL})(%?)(?![a-zA-Z0-9_])")
+
+
+def conflicting_numbers(english: str, chinese: str) -> bool:
+    """Check comparable, explicit numerical statements. Leave paraphrases to the reviewer."""
+    import unicodedata
+    from collections import Counter
+
+    def parse(text):
+        normalized = unicodedata.normalize("NFKC", text).translate(
+            str.maketrans({"−": "-", "≥": ">=", "≤": "<=", "≠": "!="})
+        )
+        for macro, sign in ((r"\geq", ">="), (r"\leq", "<="), (r"\ge", ">="), (r"\le", "<=")):
+            normalized = normalized.replace(macro, sign)
+        inequalities = Counter(
+            (sign, Fraction(value)) for sign, value in _COMPARE.findall(normalized)
+        )
+        values = Counter(
+            Fraction(value) / (100 if pct else 1) for value, pct in _STANDALONE.findall(normalized)
+        )
+        return inequalities, values
+
+    a, x = parse(english)
+    b, y = parse(chinese)
+    if a and b and a.total() == b.total() and a != b:
+        return True
+    # 'one' versus '1', approximations or an extra worked step can change the count.
+    return bool(x and y and x.total() == y.total() and x != y)
