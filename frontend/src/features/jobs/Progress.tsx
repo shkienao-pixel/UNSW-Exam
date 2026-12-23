@@ -7,6 +7,7 @@ import { useLang } from '@/lib/i18n'
 import { courseUrl } from '@/lib/navigation'
 import { useWorkspace } from '@/features/workspace/Workspace'
 import type { Target } from '@/lib/http/jobs'
+import { stageText } from './milestones'
 import { useJobs } from './Provider'
 import type { Job } from './queue'
 
@@ -57,7 +58,7 @@ export function Progress() {
               <div>
                 <Link prefetch={false} href={destination(job)}>
                   {code ? code + ' · ' : ''}
-                  {label[job.kind]} · {copy[job.status]}
+                  {label[job.kind]} · {stageText(job, zh) ?? copy[job.status]}
                 </Link>
                 {job.status === 'pending' && job.progress != null && (
                   <progress aria-label={label[job.kind]} className="meter" max={100} value={job.progress} />

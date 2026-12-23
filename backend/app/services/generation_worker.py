@@ -15,7 +15,7 @@ from app.core.exceptions import InsufficientCreditsError
 from app.core.supabase_client import get_supabase
 from app.harness.factory import make_generation_harness
 from app.harness.types import GenerationRequest
-from app.services import job_service
+from app.services import job_service, study_progress
 
 # ── 同一主机上只启动一个生成调度循环 ──────
 # 使用 fcntl 文件排他锁（Linux/macOS），Windows 开发环境 fallback 为始终允许
@@ -86,7 +86,18 @@ async def _run_job(db: Client, job: dict[str, Any], worker_id: str) -> None:
         else:
             request = _request(job)
             harness = make_generation_harness(request.job_type, mode="async_job")
-            await harness.run_async(db, request)
+
+            def milestone(value: int) -> None:
+                try:
+                    job_service.set_progress(db, job, value)
+                except job_service.LostClaim:
+                    raise
+                except Exception as exc:
+                    # A temporary progress update error cannot turn a complete set into a failure.
+                    logger.warning("study progress unavailable (%s)", type(exc).__name__)
+
+            with study_progress.reporting(milestone):
+                await harness.run_async(db, request)
         logger.info("generation done worker=%s job=%s", worker_id, job["id"])
         return
     except job_service.LostClaim:

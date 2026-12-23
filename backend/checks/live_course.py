@@ -420,7 +420,99 @@ def calibration(user, db, cid, show):
     assert result == [v for _, v in cases]
 
 
-def browser_run(cases: list[dict], marker: str):
+def replay_private_sets(db, cases):
+    """Optionally revisit a prior private run without paying for new sets. Local DB only."""
+    import sys
+
+    rows = {}
+    for line in sys.stdin:
+        if line.startswith("EVIDENCE "):
+            _, name, data = line.split(" ", 2)
+            rows[name] = json.loads(data)
+    for case in cases:
+        course = case["id"]
+
+        def group(kind, code=case["code"]):
+            prefix = code + "-" + kind
+            return [
+                value
+                for key, value in rows.items()
+                if key.startswith(prefix) and key[len(prefix) :].isdigit()
+            ]
+
+        source = {
+            "artifact_id": case["aid"],
+            "file_name": case["file"],
+            "renew": True,
+            "storage_url": "",
+        }
+        mcqs = [
+            {
+                "question": q,
+                "options": o,
+                "answer": a,
+                "explanation": e,
+                "source_artifact_id": case["aid"],
+                "source_page": page,
+            }
+            for q, o, a, e, page in group("Q")
+        ]
+        for kind, body in (
+            ("quiz", {"questions": mcqs, "sources": [source]}),
+            ("flashcards", group("F")),
+        ):
+            if not body or (kind == "quiz" and not mcqs):
+                continue
+            db.execute(
+                """INSERT INTO outputs(user_id,course_id,output_type,content,model_used,scope_artifact_ids,status)
+                    VALUES (%s,%s,%s,%s,'private-replay',%s,'success')""",
+                [STUDENT, course, kind, json.dumps(body), Jsonb([case["aid"]])],
+            )
+        session = str(uuid4())
+        for index, (q, options, key, note) in enumerate(group("M"), 1):
+            db.execute(
+                """INSERT INTO exam_questions(course_id,source_type,question_type,question_index,question_text,
+                options,correct_answer,explanation,mock_session_id)
+                VALUES (%s,'mock',%s,%s,%s,%s,%s,%s,%s)""",
+                [
+                    course,
+                    "mcq" if options else "short_answer",
+                    index,
+                    q,
+                    Jsonb(options) if options else None,
+                    key,
+                    note,
+                    session,
+                ],
+            )
+        print(
+            "BROWSER replay", case["code"], len(mcqs), len(group("F")), len(group("M")), flush=True
+        )
+
+
+def scenario(db, case):
+    result = {k: case[k] for k in ("id", "code", "file", "aid")}
+    for k, content in db.execute(
+        "SELECT output_type,content FROM outputs WHERE user_id=%s AND course_id=%s",
+        [STUDENT, case["id"]],
+    ).fetchall():
+        data = json.loads(content)
+        if k == "quiz":
+            result["quiz"] = len(data["questions"])
+        if k == "flashcards":
+            result["cards"] = len(data)
+    first = db.execute(
+        """SELECT correct_answer FROM exam_questions WHERE course_id=%s AND source_type='mock'
+        AND question_type='mcq' ORDER BY question_index LIMIT 1""",
+        [case["id"]],
+    ).fetchone()
+    if first:
+        correct = "ABCD".index(first[0])
+        result.update(paper=True, correct=correct, wrong=(correct + 1) % 4)
+    return result
+
+
+def browser_run(db, cases: list[dict], marker: str, storage: str, generate: bool):
     env = {
         k: os.environ[k]
         for k in ("PATH", "HOME", "LANG", "TMPDIR", "PLAYWRIGHT_BROWSERS_PATH", "CHROMIUM_BIN")
@@ -436,7 +528,9 @@ def browser_run(cases: list[dict], marker: str):
         "marker": marker,
         "email": USERS[STUDENT],
         "password": PASSWORD,
-        "courses": [{k: c[k] for k in ("code", "file", "id", "aid")} for c in cases],
+        "courses": [scenario(db, c) for c in cases],
+        "storage": storage,
+        "generate": generate,
     }
     with (ROOT / "frontend").joinpath(".next/BUILD_ID").open() as built:
         if not built.read().strip():
@@ -463,7 +557,7 @@ def browser_run(cases: list[dict], marker: str):
             input=json.dumps(payload),
             text=True,
             env=env,
-            timeout=380,
+            timeout=2100 if generate else 640,
             check=True,
         )
     finally:
@@ -581,7 +675,11 @@ def rehearsal(args: argparse.Namespace):
                                 ]
                                 print("FAILED", name, type(exc).__name__, locations, flush=True)
                     if "browser" in args.steps:
-                        browser_run(cases, marker)
+                        if getattr(args, "replay", False):
+                            replay_private_sets(db, cases)
+                        browser_run(
+                            db, cases, marker, service, getattr(args, "create_in_browser", False)
+                        )
                     if "grading" in args.steps:
                         calibration(user, db, cases[-1]["id"], args.inspect)
                     print(
@@ -602,6 +700,16 @@ if __name__ == "__main__":
     parser.add_argument("--unindexed", action="append", default=[])
     parser.add_argument("--count", type=int, choices=range(3, 21), default=5)
     parser.add_argument("--inspect", action="store_true")
+    parser.add_argument(
+        "--replay",
+        action="store_true",
+        help="Use prior private sets on stdin only in the disposable browser session.",
+    )
+    parser.add_argument(
+        "--create-in-browser",
+        action="store_true",
+        help="Submit a live billed quiz from the browser for each lecture.",
+    )
     parser.add_argument(
         "--steps",
         nargs="+",

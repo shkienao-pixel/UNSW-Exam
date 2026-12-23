@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth-context'
 import { useWorkspace } from '@/features/workspace/Workspace'
 import { useLang } from '@/lib/i18n'
 import type { StartRequest } from '@/lib/http/jobs'
+import { stageText } from './milestones'
 import { active, JobQueue, matches } from './queue'
 
 const Context = createContext<JobQueue | null>(null)
@@ -61,7 +62,7 @@ export function usePaidJob(input: StartRequest, complete?: (id: string) => void)
           ? zh
             ? '进度待确认'
             : 'Status unavailable'
-          : undefined
+          : stageText(item, zh)
   return {
     label,
     job: item && active(item) ? item : null,

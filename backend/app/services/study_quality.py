@@ -13,6 +13,7 @@ from app.services.bilingual import pair, split_pair
 from app.services.study_arithmetic import inconsistent_sum
 from app.services.study_conditions import assumptions
 from app.services.study_models import StudyModel
+from app.services.study_progress import Stage, report
 
 logger = logging.getLogger(__name__)
 
@@ -267,6 +268,7 @@ def review(model: StudyModel, task: str, evidence: str, items: list[dict]) -> li
     pending = result.copy()
     source = _normalized(evidence)
     for stage in range(3):
+        report(Stage.RECHECKING if stage else Stage.SOLVING)
         rows = [_blind_input(i, item, evidence) for i, item in pending.items()]
         batches = [rows[i : i + 5] for i in range(0, len(rows), 5)]
         with ThreadPoolExecutor(max_workers=min(3, len(batches))) as pool:
@@ -292,6 +294,7 @@ def review(model: StudyModel, task: str, evidence: str, items: list[dict]) -> li
             break
         if stage == 2:
             raise ValueError("A study item still disagrees with an independent check")
+        report(Stage.CHECKING)
         pending = _edit(model, task, evidence, pending, checks, required)
         if not pending:
             break

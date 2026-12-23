@@ -11,6 +11,7 @@ from app.harness.protocols import (
     OutputManagerProtocol,
 )
 from app.harness.types import GenerationRequest, GenerationResult
+from app.services.study_progress import Stage, report
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +37,8 @@ class GenerationHarness:
 
     async def run_async(self, db, request: GenerationRequest) -> GenerationResult:
         """异步执行（worker 路径），每阶段用 asyncio.to_thread 包装同步调用。"""
+        await asyncio.to_thread(report, Stage.READING)
         context = await asyncio.to_thread(self._builder.build, db, request)
         result = await asyncio.to_thread(self._executor.execute, db, request, context)
+        await asyncio.to_thread(report, Stage.SAVING)
         return await asyncio.to_thread(self._output_mgr.persist, db, request, result)

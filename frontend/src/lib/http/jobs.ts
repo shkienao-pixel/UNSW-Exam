@@ -32,6 +32,7 @@ interface JobStatus {
   job_type?: JobKind
   output_id?: number
   error_msg?: string
+  request_payload?: { progress?: number }
 }
 interface LessonStatus {
   status: string
@@ -102,7 +103,12 @@ export async function inspect(handle: Handle, signal: AbortSignal): Promise<Stat
   )
     throw new Error('Unexpected receipt')
   if (job.status === 'failed') return { status: 'failed', error: job.error_msg }
-  if (job.status === 'pending' || job.status === 'processing') return { status: 'pending' }
+  if (job.status === 'pending' || job.status === 'processing') {
+    const step = job.status === 'processing' ? job.request_payload?.progress : undefined
+    return typeof step === 'number' && Number.isSafeInteger(step) && step > 0 && step < 100
+      ? { status: 'pending', progress: step }
+      : { status: 'pending' }
+  }
   if (job.status === 'done') {
     if (handle.kind === 'exam_mock' && validId(handle.sessionId))
       return { status: 'done', result: handle.sessionId }

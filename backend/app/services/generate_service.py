@@ -210,6 +210,9 @@ def assemble_draft(
     timeout: float = 230,
 ) -> list[dict]:
     """Keep valid candidates, fill missing slots at most once and never return a partial set."""
+    from app.services.study_progress import Stage, report
+
+    report(Stage.DRAFTING)
     remaining = quotas.copy()
     result = []
     prompts = set()

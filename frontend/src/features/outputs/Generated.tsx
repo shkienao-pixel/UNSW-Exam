@@ -181,8 +181,8 @@ export function Generated({
         <Loading
           text={
             job
-              ? (generation.label ??
-                (zh ? '正在生成，你可以切换到其他页面。' : 'Generating. You can keep studying.'))
+              ? (generation.label ?? (zh ? '正在生成' : 'Generating')) +
+                (zh ? '，可切换页面继续学习。' : '. You can keep studying on another page.')
               : undefined
           }
         />
