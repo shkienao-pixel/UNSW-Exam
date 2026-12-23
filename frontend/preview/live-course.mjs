@@ -32,8 +32,12 @@ function milestone(next) {
 const button = (name, scope = page) => scope.getByRole('button', { name, exact: typeof name === 'string' })
 const timeout = { timeout: 90000 }
 const assertBoth = async (scope) => {
-  await expect(scope.locator('.parallel-en .parallel-body').first()).toContainText(/[A-Za-z]{2,}/, timeout)
-  await expect(scope.locator('.parallel-zh .parallel-body').first()).toContainText(/[\u3400-\u9fff]/, timeout)
+  await expect(
+    scope.locator('.parallel-answer:not(.concise) .parallel-en .parallel-body').first(),
+  ).toContainText(/[A-Za-z]{2,}/, timeout)
+  await expect(
+    scope.locator('.parallel-answer:not(.concise) .parallel-zh .parallel-body').first(),
+  ).toContainText(/[\u3400-\u9fff]/, timeout)
 }
 const fits = async () => {
   const width = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -139,12 +143,14 @@ try {
       for (let i = 0; i < count; i++) {
         const question = articles.nth(i)
         await question.locator('.choices button').first().click()
+        step = 'quiz-' + (i + 1)
         await assertBoth(question.locator('.notice'))
         const key = await question.locator('.choices button.correct b').textContent()
         if (key !== 'A') missed.push([i, key])
       }
       assert.ok(missed.length > 0)
       await expect(articles.first().getByRole('link').filter({ hasText: c.file })).toBeVisible()
+      step = 'cite PDF'
       const exact = page.locator('.practice-set a[href*="?page="]')
       if (await exact.count()) {
         const href = await exact.first().getAttribute('href')
@@ -158,6 +164,7 @@ try {
         await viewer.close()
       }
       await fits()
+      step = 'resume practice'
       await page.reload()
       await expect(page.locator('.practice-set .choices .wrong')).toHaveCount(missed.length)
       milestone('retry')

@@ -30,6 +30,16 @@ export function otherLanguage(text: string): Lang {
   return sourceLanguage(text) === 'en' ? 'zh' : 'en'
 }
 
+function symbolicExpression(text: string) {
+  // A formula has one rendering in both languages. Keep any accompanying prose translatable.
+  if (!/[=÷×<≥≤≈^+*/−]|[0-9]\s*-\s*[0-9]/.test(text)) return false
+  const math = text.replace(
+    /\b(?:sin|cos|tan|log|ln|exp|sqrt|min|max|abs|lim|det|sum|argmax|argmin)\b(?=\s*[(\d_])/gi,
+    '',
+  )
+  return !/[a-z]{2}/i.test(math) && !/https?:|@|[<>][a-z]/i.test(math)
+}
+
 export function splitAnswer(text: string): Parts {
   const source = text.trim()
   if (!source) return {}
@@ -55,6 +65,7 @@ export function splitAnswer(text: string): Parts {
   if (
     !han.test(visible) &&
     (!latin.test(visible) ||
+      symbolicExpression(visible) ||
       /^(?:O|Θ|Ω|o|ω)\s*\([A-Za-z0-9\s^/*+\-·|(),.√²³≤≥]+\)\.?$/.test(visible) ||
       /^(?:[A-Z](?:[,、/ ]+[A-Z])*|[A-Z]{2,6}\d*|(?:\d+\.?\d*\s*)?(?:ms|km|cm|mm|kg|kHz|MHz|GHz|KB|MB|GB|m\/s))\.?$/.test(
         visible,

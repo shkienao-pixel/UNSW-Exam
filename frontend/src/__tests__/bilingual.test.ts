@@ -45,6 +45,15 @@ describe('English and Chinese solutions', () => {
     ]) {
       expect(splitAnswer(value)).toEqual({ shared: value })
     }
+    for (const expression of [
+      'w = (4, 4), t = 8',
+      '5x⁴ + 16x³ − 9x² − 36x',
+      'F(-u,-v) = F*(u,v)',
+      'P(y=1|x)=0.9',
+    ]) {
+      expect(splitAnswer(expression)).toEqual({ shared: expression })
+    }
+    expect(missingPart(splitAnswer('P = 0.5, predict class 1'))?.target).toBe('zh')
     expect(missingPart(splitAnswer('对图像应用 Sobel operator。'))?.target).toBe('en')
     expect(missingPart(splitAnswer('【English】 The median is robust. 【中文】'))?.target).toBe('zh')
     expect(splitAnswer('正确答案是 B')).toMatchObject({ en: 'The correct answer is B.' })
