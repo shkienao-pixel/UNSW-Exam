@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -29,6 +30,12 @@ class Settings(BaseSettings):
     gemini_diagram_models: str = "gemini-nano-banana-3,gemini-3.1-flash-image"
     classroom_gemini_model: str = "gemini-3.1-pro-preview"
     classroom_openai_model: str = "gpt-4o"
+
+    # Select one study provider explicitly. Never substitute one provider's key for another.
+    study_provider: Literal["openai", "deepseek"] = "openai"
+    deepseek_study_model: str = "deepseek-v4-pro"
+    deepseek_fast_model: str = "deepseek-flash"
+    study_embeddings: bool = True
 
     # DeepSeek (optional — can also be set via admin panel DB)
     deepseek_api_key: str = ""

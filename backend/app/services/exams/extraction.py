@@ -9,6 +9,7 @@ from supabase import Client
 
 from app.services.bilingual import answer_rule
 from app.services.generate_service import _chat, _extract_json, _raw_extract
+from app.services.study_models import StudyModel
 
 from .questions import _normalize_past_exam_question
 from .vision import (
@@ -71,7 +72,7 @@ def extract_questions_from_artifact(
     supabase: Client,
     artifact_id: int,
     course_id: str,
-    openai_key: str,
+    model: StudyModel,
 ) -> list[dict]:
     """Extract questions from a past_exam artifact into exam_questions table.
 
@@ -185,14 +186,14 @@ def extract_questions_from_artifact(
                     use_vision = _has_significant_images(_doc)
                 if use_vision:
                     logger.info(
-                        "extract_questions: artifact %s has significant embedded images, using gpt-5.4 Vision",
+                        "extract_questions: artifact %s has significant embedded images, using a vision model",
                         artifact_id,
                     )
             except Exception:
                 pass
         if use_vision:
             try:
-                questions = _extract_questions_vision(data, openai_key, supabase, artifact_id)
+                questions = _extract_questions_vision(data, model, supabase, artifact_id)
             except Exception as exc:
                 logger.error(
                     "extract_questions: Vision failed for artifact %s: %s", artifact_id, exc
@@ -238,7 +239,7 @@ def extract_questions_from_artifact(
     )
 
     try:
-        raw = _chat(system, f"Exam paper content:\n\n{text}", openai_key, temperature=0.1)
+        raw = _chat(system, f"Exam paper content:\n\n{text}", model, temperature=0.1)
     except Exception as exc:
         logger.error("extract_questions: LLM call failed for artifact %s: %s", artifact_id, exc)
         return []
@@ -257,6 +258,6 @@ def extract_questions_from_artifact(
 
     # Repair MCQ questions whose options GPT missed in text extraction
     if ft == "pdf":
-        questions = _repair_missing_mcq_options(questions, data, openai_key, supabase, artifact_id)
+        questions = _repair_missing_mcq_options(questions, data, model, supabase, artifact_id)
 
     return _insert_past_exam_questions(supabase, questions, course_id, artifact_id)

@@ -82,7 +82,8 @@ def summarize(supabase: Client) -> dict:
             api_key=ds_key, base_url=settings.deepseek_base_url, timeout=60, max_retries=1
         ) as client:
             resp = client.chat.completions.create(
-                model="deepseek-chat",
+                model=settings.deepseek_fast_model,
+                extra_body={"thinking": {"type": "disabled"}},
                 messages=[
                     {"role": "system", "content": _AI_SYSTEM_PROMPT},
                     {

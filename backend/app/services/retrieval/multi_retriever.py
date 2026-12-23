@@ -49,6 +49,26 @@ def multi_retrieve(
     """Run dense+sparse retrieval, fuse with RRF, enrich with artifact metadata."""
     if artifact_ids == [] or config.final_top_k <= 0:
         return []
+    # When embeddings are not enabled, generic search terms such as "exam" turn up
+    # mainly sample exam slides. Use the actual selected lecture, not just its samples.
+    from app.core.config import get_settings
+
+    if (
+        config in (QUIZ_CONFIG, FLASHCARD_CONFIG)
+        and artifact_ids
+        and len(artifact_ids) == 1
+        and not get_settings().study_embeddings
+    ):
+        hits = _db_fallback(supabase, course_id, 240, artifact_ids)
+        if hits:
+            remaining = 55_000
+            chosen = []
+            for hit in hits:
+                if len(hit.content) > remaining and chosen:
+                    break
+                chosen.append(hit)
+                remaining -= len(hit.content)
+            return _enrich(supabase, course_id, chosen)
     query = config.query or "course concepts key points"
     queries = _bilingual_queries(supabase, query) if config.bilingual else [query]
 
@@ -56,7 +76,9 @@ def multi_retrieve(
 
     sparse_hits: list[ChunkHit] = []
     if not config.dense_only:
-        sparse_hits = sparse_retrieve(supabase, course_id, query, config.sparse_top_k, artifact_ids)
+        sparse_hits = sparse_retrieve(
+            supabase, course_id, " ".join(reversed(queries)), config.sparse_top_k, artifact_ids
+        )
 
     if dense_hits and sparse_hits:
         fused = rrf_fuse([dense_hits, sparse_hits], top_k=config.final_top_k)

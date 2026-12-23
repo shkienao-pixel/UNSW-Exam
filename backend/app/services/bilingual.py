@@ -30,3 +30,18 @@ def choice_feedback(key: str, correct: bool) -> str:
     if correct:
         return pair("Correct.", "回答正确！")
     return pair(f"The correct answer is {key}.", f"正确答案是 {key}。")
+
+
+def split_pair(value: str) -> tuple[str, str]:
+    """Require two populated, usable answer sections before saving generated content."""
+    import re
+
+    if not isinstance(value, str):
+        raise ValueError("Missing bilingual answer")
+    parts = re.fullmatch(r"\s*【English】(.+?)【中文】(.+?)\s*", value, re.S)
+    if not parts or value.count("【English】") != 1 or value.count("【中文】") != 1:
+        raise ValueError("Expected one English and one Chinese answer")
+    en, zh = (item.strip() for item in parts.groups())
+    if not re.search("[A-Za-z]{2,}", en) or not re.search(r"[\u3400-\u9fff]", zh) or en == zh:
+        raise ValueError("An answer is missing or in the wrong language")
+    return en, zh

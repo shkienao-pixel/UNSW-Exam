@@ -93,6 +93,11 @@ def _study(db: Client, request: GenerationRequest) -> ResolvedContext:
     if not text:
         if quiz:
             text, sources = get_course_chunks_sampled(db, cid, ids, sample_n=15, fetch_limit=200)
+            if not text.strip() and (
+                request.artifact_ids is not None or request.scope_set_id is not None
+            ):
+                # Use only the already-authorized selection, even before its first index completes.
+                text, sources = _fallback_extract(db, uid, cid, ids)
         else:
             text, sources = _get_context(db, uid, cid, ids)
     if not text.strip():
@@ -108,6 +113,14 @@ def _study(db: Client, request: GenerationRequest) -> ResolvedContext:
                 else "",
             }
             for s in sources
+        ]
+    # A private file can be reopened through an authorization check without persisting its signed URL.
+    if request.artifact_ids is not None or request.scope_set_id is not None:
+        sources = [
+            {**source, "renew": True}
+            if not source.get("storage_url") and source["artifact_id"] in ids
+            else source
+            for source in sources
         ]
     return ResolvedContext(ids, text, sources, hits)
 

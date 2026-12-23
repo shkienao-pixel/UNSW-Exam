@@ -28,10 +28,13 @@ def test_study_answer_format_round_trip(mode):
     ]
     if mode == "flashcards":
         rows.append({"type": "vocab", "front": "Median", "back": answer})
-    request = GenerationRequest("student", "vision", mode)
+    while len(rows) < (15 if mode == "flashcards" else 3):
+        rows.append({**rows[0], "question": f"Which filter in test image {len(rows)}?"})
+    request = GenerationRequest("student", "vision", mode, num_questions=3)
     ctx = ResolvedContext(None, "Chapter 1", [], [])
     with (
-        patch.object(service, "_get_openai_key", return_value="fixture"),
+        patch.object(service, "study_model", return_value="fixture"),
+        patch.object(service, "review", side_effect=lambda *args: args[-1]),
         patch.object(service, "_chat", return_value=json.dumps(rows)) as chat,
     ):
         result = getattr(service, "draft_" + mode)(MagicMock(), request, ctx)
@@ -42,8 +45,8 @@ def test_study_answer_format_round_trip(mode):
     if mode == "quiz":
         content = content["questions"]
     else:
-        assert content[-1]["back"] == answer
-    assert content[0]["answer"] == "B"
+        assert content[1]["back"] == answer
+    assert content[0]["options"][ord(content[0]["answer"]) - 65] == "Median"
     assert content[0]["explanation"] == answer
 
 

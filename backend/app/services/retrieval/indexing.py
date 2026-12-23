@@ -26,6 +26,10 @@ def _refresh_cache(
     ids: list[str],
     chunks: list[tuple[str, int]],
 ) -> None:
+    from app.core.config import get_settings
+
+    if not get_settings().study_embeddings:
+        return  # Previous embedding IDs are ignored by SQL material selection.
     vectors.remove_vectors(course_id, artifact_id)
     try:
         texts = [text for text, _ in chunks]

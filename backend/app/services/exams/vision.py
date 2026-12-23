@@ -9,6 +9,7 @@ from supabase import Client
 
 from app.services.bilingual import answer_rule
 from app.services.generate_service import _extract_json
+from app.services.study_models import StudyModel
 
 from .pages import _upload_page_image
 from .questions import _merge_cross_page_questions, _normalize_past_exam_question
@@ -78,7 +79,7 @@ def _has_significant_images(doc) -> bool:
 def _repair_missing_mcq_options(
     questions: list[dict],
     pdf_data: bytes,
-    openai_key: str,
+    model: StudyModel,
     supabase: Client,
     artifact_id: int,
 ) -> list[dict]:
@@ -106,10 +107,6 @@ def _repair_missing_mcq_options(
     with doc:
         mat = fitz.Matrix(1.5, 1.5)
         page_texts = [doc[p].get_text() for p in range(len(doc))]
-
-        from openai import OpenAI
-
-        client = OpenAI(api_key=openai_key, timeout=60.0)
 
         result = list(questions)
         for q_idx, q in broken:
@@ -164,8 +161,9 @@ def _repair_missing_mcq_options(
                 )
 
             try:
-                resp = client.chat.completions.create(
-                    model="gpt-5.4",
+                resp = model.complete(
+                    fast=True,
+                    timeout=180,
                     messages=[
                         {"role": "system", "content": system},
                         {"role": "user", "content": user_content},
@@ -173,7 +171,7 @@ def _repair_missing_mcq_options(
                     max_completion_tokens=512,
                     temperature=0.1,
                 )
-                raw = _extract_json(resp.choices[0].message.content or "[]")
+                raw = _extract_json(resp or "[]")
                 opts = json.loads(raw) if raw else []
                 if isinstance(opts, list) and len(opts) >= 4:
                     result[q_idx] = {**q, "options": [str(o).strip() for o in opts[:4]]}
@@ -207,11 +205,11 @@ def _repair_missing_mcq_options(
 
 
 def _extract_questions_vision(
-    data: bytes, openai_key: str, supabase: Client, artifact_id: int
+    data: bytes, model: StudyModel, supabase: Client, artifact_id: int
 ) -> list[dict]:
-    """Convert each PDF page to image, send to gpt-5.4 Vision.
+    """Convert each PDF page to image, send to a vision model.
 
-    gpt-5.4 returns has_visual + questions per page.
+    The vision model returns has_visual + questions per page.
     Attach each visual area to its question and use the full page for incomplete choices.
     """
     import base64
@@ -231,10 +229,6 @@ def _extract_questions_vision(
         all_questions: list[dict] = []
         global_index = 1
 
-        from openai import OpenAI
-
-        client = OpenAI(api_key=openai_key, timeout=180.0)
-
         for page_num in range(total_pages):
             page = doc[page_num]
             mat = fitz.Matrix(1.5, 1.5)  # 108 DPI — sufficient for Vision, 40% smaller than 2x
@@ -243,8 +237,9 @@ def _extract_questions_vision(
             full_page_jpeg = pix.tobytes("jpeg", 88)
 
             try:
-                resp = client.chat.completions.create(
-                    model="gpt-5.4",
+                resp = model.complete(
+                    fast=True,
+                    timeout=180,
                     messages=[
                         {"role": "system", "content": _VISION_SYSTEM},
                         {
@@ -263,7 +258,7 @@ def _extract_questions_vision(
                     max_completion_tokens=4096,
                     temperature=0.1,
                 )
-                raw = resp.choices[0].message.content or "{}"
+                raw = resp or "{}"
                 raw = _extract_json(raw)
                 parsed = json.loads(raw) if raw else {}
                 page_has_visual: bool = bool(parsed.get("page_has_visual", False))

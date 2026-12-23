@@ -61,7 +61,7 @@ def browser_check(db, marker):
     # Only the model boundary is stubbed. Auth, storage, old mono-language cards, receipts
     # and the translation response shape run through the same stack as the app.
     with (
-        patch("app.services.generate_service._get_openai_key", return_value="offline-fixture"),
+        patch("app.services.generate_service.study_model", return_value="offline-fixture"),
         patch("app.services.generate_service._chat", side_effect=offline_translation) as translator,
     ):
         subprocess.run(

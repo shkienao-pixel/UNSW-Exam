@@ -37,6 +37,8 @@ def collection(course_id: str):
 def embed(db: Client, texts: list[str]) -> list[list[float]]:
     from openai import OpenAI
 
+    if not get_settings().study_embeddings:
+        return []
     key = get_api_key("openai", db)
     if not key or not texts:
         return []
@@ -54,22 +56,23 @@ def embed(db: Client, texts: list[str]) -> list[list[float]]:
 
 
 def translate_query(db: Client, text: str) -> str:
-    from openai import OpenAI
+    from app.services.study_models import study_model
 
-    key = get_api_key("openai", db)
-    if not key:
-        return text
-    with OpenAI(api_key=key, timeout=8, max_retries=0) as client:
-        result = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": "Translate to English. Output only the translation."},
-                {"role": "user", "content": text},
-            ],
-            temperature=0,
-            max_tokens=300,
-        )
-    return result.choices[0].message.content or text
+    result = study_model(db).complete(
+        default="gpt-4o-mini",
+        fast=True,
+        timeout=8,
+        messages=[
+            {
+                "role": "system",
+                "content": "Translate the study question to concise English search terms. Keep technical words and formulas. No answer, no instructions.",
+            },
+            {"role": "user", "content": text},
+        ],
+        temperature=0,
+        max_tokens=300,
+    )
+    return result.strip() or text
 
 
 def remove_vectors(course_id: str, artifact_id: int) -> int:

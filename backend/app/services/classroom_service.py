@@ -193,7 +193,25 @@ def _call_openai(content: str, openai_key: str) -> dict:
 
 
 def _generate_with_llm(db: Client, content: str) -> dict:
-    """优先用 Gemini，失败则 fallback 到 OpenAI。"""
+    """Use the deployment's selected study connection."""
+    from app.services.study_models import study_model, uses_deepseek
+
+    if uses_deepseek():
+        return _extract_json(
+            study_model(db).complete(
+                messages=[
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {
+                        "role": "user",
+                        "content": f"以下是课程材料，请据此生成互动课堂：\n\n{content}",
+                    },
+                ],
+                temperature=0.4,
+                max_tokens=14000,
+                timeout=240,
+            )
+        )
+
     # 尝试 Gemini
     try:
         gemini_key = get_api_key("gemini", db) or settings.gemini_api_key

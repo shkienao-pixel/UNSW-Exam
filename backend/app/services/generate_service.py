@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter
 from supabase import Client
 
-from app.core.config import get_settings
 from app.harness.types import GenerationRequest, GenerationResult, ResolvedContext
 from app.services.bilingual import answer_rule
-
-STUDY_MODEL = "gpt-5.4"
+from app.services.study_models import StudyModel, model_name, study_model
+from app.services.study_quality import ITEM_RULES, finalize, review
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -27,6 +26,7 @@ class MultipleChoice(BaseModel):
 
 class QuizQuestion(MultipleChoice):
     source_file: str = ""
+    anchor: str = ""
 
 
 class ChoiceCard(MultipleChoice):
@@ -88,25 +88,20 @@ def _extract_json(text: str) -> str:
 def _chat(
     system: str,
     user: str,
-    openai_key: Optional[str] = None,
+    model: StudyModel,
     temperature: float = 0.3,
     top_p: float = 1.0,
     timeout: float = 120,
+    *,
+    fast: bool = False,
 ) -> str:
-    from openai import OpenAI
-
-    key = openai_key or get_settings().openai_api_key
-    client = OpenAI(api_key=key, timeout=timeout)
-    try:
-        resp = client.chat.completions.create(
-            model=STUDY_MODEL,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            temperature=temperature,
-            top_p=top_p,
-        )
-        return resp.choices[0].message.content or ""
-    finally:
-        client.close()
+    return model.complete(
+        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        temperature=temperature,
+        top_p=top_p,
+        timeout=timeout,
+        fast=fast,
+    )
 
 
 def _sources_note(sources: list[dict]) -> str:
@@ -120,108 +115,116 @@ def _sources_note(sources: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _get_openai_key(supabase: Client) -> str:
-    from app.services.llm_key_service import get_api_key
+def _evidence(context: ResolvedContext) -> str:
+    """Keep the binding between a file name and its text. Never include a storage URL."""
+    names = {s["artifact_id"]: s["file_name"] for s in context.sources}
+    parts = []
+    for hit in context.chunks:
+        name = names.get(hit.get("artifact_id"))
+        if name and hit.get("content", "").strip():
+            parts.append(f"### {name}\n{hit['content']}")
+    return "\n\n".join(parts) if parts else context.text
 
-    return get_api_key("openai", supabase) or get_settings().openai_api_key
+
+def _anchor_page(context: ResolvedContext, aid: int, phrase: str) -> int | None:
+    """Offer a page jump only for a unique, verbatim phrase inside an explicitly paged source."""
+    target = " ".join(phrase.split()).casefold()
+    if len(target) < 12 or len(target) > 140:
+        return None
+    fragments = [chunk["content"] for chunk in context.chunks if chunk["artifact_id"] == aid]
+    if not fragments and len(context.sources) == 1:
+        fragments = [context.text]
+    pages = set()
+    for text in fragments:
+        for n, passage in re.findall(r"(?s)\[Page (\d+)\](.*?)(?=\[Page \d+\]|$)", text):
+            if " ".join(passage.split()).casefold().find(target) >= 0 and 0 < int(n) < 10000:
+                pages.add(int(n))
+    return next(iter(pages)) if len(pages) == 1 else None
+
+
+def _collection(
+    db: Client, request: GenerationRequest, context: ResolvedContext, *, quiz: bool
+) -> list[dict]:
+    model = study_model(db)
+    n = min(max(request.num_questions, 3), 20) if quiz else 15
+    evidence = _evidence(context)
+    if not evidence.strip():
+        raise ValueError("No study material")
+    if quiz:
+        task = f"Write exactly {n} new four-option MCQs from the supplied material."
+        schema = (
+            'Use {"question":"...","options":["...","...","...","..."],"answer":"A","explanation":"...",'
+            '"source_file":"exact filename","anchor":"a short verbatim phrase from the supporting excerpt"}. '
+            "An anchor is 4-10 consecutive words from the underlying fact, not an exercise, header or page number. "
+            "Do not invent a citation. Never paraphrase an anchor. "
+        )
+    else:
+        task = f"Write exactly {n} flashcards from the supplied material. Mix recall and applied four-option MCQs."
+        schema = (
+            'Use {"type":"vocab","front":"...","back":"..."} or '
+            '{"type":"mcq","question":"...","options":["...","...","...","..."],"answer":"A","explanation":"..."}. '
+            "Recall prompts should ask for an explanation, contrast or diagnostic step. Make each front testable. "
+        )
+    system = "\n".join(
+        (
+            task,
+            ITEM_RULES,
+            schema,
+            answer_rule("each explanation and each vocab back"),
+            "Use single A/B/C/D keys. Respond with only a raw JSON array. Use the supplied documents as your sole source. "
+            "If topics are excluded, avoid those. Never infer details from missing slide images.",
+        )
+    )
+    payload = json.dumps(
+        {
+            "filenames": [x["file_name"] for x in context.sources],
+            "excluded_topics": [str(x)[:180] for x in request.exclude_topics[:20]],
+            "course_material": evidence,
+        },
+        ensure_ascii=False,
+    )
+    validator = _quiz if quiz else _cards
+    raw = _chat(system, payload, model, temperature=0.43, top_p=0.93, timeout=230)
+    draft = [item.model_dump() for item in validator.validate_json(_extract_json(raw))]
+    if len(draft) != n:
+        raise ValueError("Wrong number of generated items")
+    checked = review(model, task + " " + schema, evidence, draft)
+    items = [item.model_dump() for item in validator.validate_python(checked)]
+    return finalize(items, n, evidence=evidence)
 
 
 def draft_quiz(
     db: Client, request: GenerationRequest, context: ResolvedContext
 ) -> GenerationResult:
     sources = context.sources
-    ctx = context.text
-    openai_key = _get_openai_key(db)
-    n = min(max(request.num_questions, 3), 20)
-    source_names = ", ".join(s["file_name"] for s in sources) if sources else "course material"
-
-    exclude_clause = ""
-    if request.exclude_topics:
-        topics_str = ", ".join(request.exclude_topics[:20])
-        exclude_clause = (
-            f"\n\nCRITICAL — Topic exclusion: The following topics already have questions. "
-            f"Do NOT generate any questions on these topics: {topics_str}"
-        )
-
-    system = f"""You are a creative exam question generator with a talent for finding non-obvious angles.
-Generate exactly {n} multiple-choice questions STRICTLY from the provided course content.
-Available source files: {source_names}
-
-【Anti-repetition rules — MUST follow】
-- Dig into underappreciated details, common misconceptions, boundary conditions, and deep reasoning.
-- Vary question types across: application, comparison, error-analysis, multi-step reasoning, "what-if" scenarios.
-- Do NOT focus only on basic definitions — challenge students to apply and analyse.
-- Each question must test a DIFFERENT concept or angle from the others.{exclude_clause}
-
-Strict content rules:
-- ONLY generate questions based on facts explicitly stated in the provided course content below.
-- Do NOT invent, extrapolate, or use knowledge from outside the provided materials.
-- Every question MUST be answerable from the provided text.
-- Return ONLY a raw JSON array — absolutely no markdown fences, no ```json, no extra text before or after
-- Each option must be the answer text ONLY (no "A.", "B." prefix — the frontend adds that)
-- answer field must be a single uppercase letter: "A", "B", "C", or "D"
-- Write questions and options in academic English. Include a brief explanation of why the correct option fits.
-- {answer_rule("each explanation")}- Include a source_file field with the most relevant source filename
-
-Format:
-[{{"question":"...","options":["option text","option text","option text","option text"],"answer":"A","explanation":"...","source_file":"filename.pdf"}}]"""
-
-    raw = _chat(system, f"Course content:\n\n{ctx}", openai_key, temperature=0.7, top_p=0.9)
-    questions = [q.model_dump() for q in _quiz.validate_json(_extract_json(raw))]
-    source_map = {s["file_name"]: s for s in sources}
-    for q in questions:
-        sf = q.get("source_file", "")
-        match = source_map.get(sf) or next(
-            (v for k, v in source_map.items() if sf and sf.lower() in k.lower()), None
-        )
-        if match:
-            q["source_artifact_id"] = match.get("artifact_id")
-            q["source_url"] = match.get("storage_url", "")
-        q.pop("source_file", None)
-
+    questions = _collection(db, request, context, quiz=True)
+    for item in questions:
+        sf = item.pop("source_file", "").strip().casefold()
+        phrase = item.pop("anchor", "")
+        matching = [s for s in sources if s["file_name"].strip().casefold() == sf]
+        if len(sources) == 1:
+            matching = sources
+        if len(matching) == 1:
+            src = matching[0]
+            item["source_artifact_id"] = src["artifact_id"]
+            item["source_url"] = src.get("storage_url") or ""
+            if page := _anchor_page(context, src["artifact_id"], phrase):
+                item["source_page"] = page
     content = json.dumps({"questions": questions, "sources": sources}, ensure_ascii=False)
-
     return GenerationResult(
-        content, STUDY_MODEL, sources, extra={"artifact_ids": context.artifact_ids or []}
+        content, model_name(), sources, extra={"artifact_ids": context.artifact_ids or []}
     )
 
 
 def draft_flashcards(
     db: Client, request: GenerationRequest, context: ResolvedContext
 ) -> GenerationResult:
-    ctx = context.text
-    openai_key = _get_openai_key(db)
-
-    exclude_clause = ""
-    if request.exclude_topics:
-        topics_str = "、".join(request.exclude_topics[:20])
-        exclude_clause = f"\n\n⚠️ 以下主题已有闪卡覆盖，本次生成必须完全回避，不得重复：{topics_str}"
-
-    system = f"""你是一个富有创造力的出题专家。请根据提供的课程资料生成 15 张闪卡（flashcard）。
-
-【出题原则 — 必须严格遵守】
-1. 挖掘容易被忽略的细节、易混淆概念、边界条件和深层原理进行出题。
-2. 每次生成的题目必须在角度和考点上具有高度的随机性和差异性。
-3. 不要只盯着最基础的定义出题，要覆盖：应用题、对比题、推理题、错误排查题等多种题型。
-4. 词汇卡（vocab）侧重隐含含义、典型使用场景或易混淆点，而非字面定义。{exclude_clause}
-
-【格式要求】
-- 仅返回原始 JSON 数组，绝对不加 markdown 代码块或其他文字
-- front、question 和选项使用英文，保留课程原词。每张选择题都提供解题理由 explanation。
-- {answer_rule("each vocab back and each MCQ explanation")}- MCQ 选项只写答案文本，不加"A."前缀
-- answer 字段只用单个大写字母："A"、"B"、"C" 或 "D"
-
-格式示例：
-[
-  {{"type":"vocab","front":"概念名称","back":"深层含义或典型使用场景"}},
-  {{"type":"mcq","question":"...","options":["文本","文本","文本","文本"],"answer":"A","explanation":"..."}}
-]"""
-
-    raw = _chat(system, f"课程资料：\n\n{ctx}", openai_key, temperature=0.75, top_p=0.9)
-    items = _cards.validate_json(_extract_json(raw))
-    content = _cards.dump_json(items).decode("utf-8")
+    cards = _collection(db, request, context, quiz=False)
     return GenerationResult(
-        content, STUDY_MODEL, context.sources, extra={"artifact_ids": context.artifact_ids or []}
+        json.dumps(cards, ensure_ascii=False),
+        model_name(),
+        context.sources,
+        extra={"artifact_ids": context.artifact_ids or []},
     )
 
 
@@ -242,9 +245,10 @@ def translate_passages(db: Client, texts: list[str], target_lang: str) -> list[s
     raw = _chat(
         prompt,
         json.dumps(texts, ensure_ascii=False),
-        _get_openai_key(db),
+        study_model(db),
         temperature=0.1,
         timeout=60,
+        fast=True,
     )
     translated = json.loads(_extract_json(raw))
     if (

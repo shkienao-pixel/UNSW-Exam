@@ -11,6 +11,8 @@ import json
 import logging
 from typing import Any
 
+from app.services.study_models import StudyModel
+
 logger = logging.getLogger(__name__)
 
 # ── Schema prompt ──────────────────────────────────────────────────────────────
@@ -55,15 +57,15 @@ Rules:
 def generate_schema_from_context(
     context: str,
     content_type: str,
-    openai_key: str,
+    access: StudyModel,
     model: str = "gpt-4.1",
 ) -> dict[str, Any]:
-    """Call OpenAI to convert raw context text into summary_v1 schema JSON.
+    """Call the study model to convert raw context text into summary_v1 schema JSON.
 
     Args:
         context:      Raw input — markdown notes, rough outline, GPT output, anything.
         content_type: "summary" or "outline" (used in the user prompt for framing).
-        openai_key:   OpenAI API key.
+        access:       Application study provider.
         model:        OpenAI model ID. Defaults to gpt-4.1.
 
     Returns:
@@ -73,10 +75,6 @@ def generate_schema_from_context(
         ValueError: If the LLM response cannot be parsed as valid JSON.
         Exception:  Any network / API error from OpenAI.
     """
-    from openai import OpenAI
-
-    client = OpenAI(api_key=openai_key)
-
     user_msg = (
         f"Content type: {content_type}\n\n"
         "--- CONTENT START ---\n"
@@ -92,8 +90,8 @@ def generate_schema_from_context(
         len(context),
     )
 
-    response = client.chat.completions.create(
-        model=model,
+    response = access.complete(
+        default=model,
         messages=[
             {"role": "system", "content": _SYSTEM_PROMPT},
             {"role": "user", "content": user_msg},
@@ -102,7 +100,7 @@ def generate_schema_from_context(
         temperature=0.2,
     )
 
-    raw = response.choices[0].message.content or ""
+    raw = response or ""
     logger.info("LLM response: %d chars", len(raw))
 
     try:

@@ -259,12 +259,20 @@ HIT = {
 )
 def test_active_generation_retrieves_once_and_never_invents_links(kind, priority, sample):
     db = MagicMock()
+    answer = "【English】\nBayes theorem.\n\n【中文】\n贝叶斯定理。"
+    if kind == "quiz":
+        sample = [
+            {**sample[0], "question": f"Question {i}?", "explanation": answer} for i in range(10)
+        ]
+    else:
+        sample = [{**sample[0], "front": f"Card {i}", "back": answer} for i in range(15)]
     request = GenerationRequest("u", "c", kind, job_id="j", claim_id="owner")
     with (
+        patch(DRAFT + ".review", side_effect=lambda *args: args[-1]),
         patch(MATERIALS + ".get_artifact_ids_by_doc_type", return_value=[12]) as route,
         patch(BUILD + ".multi_retrieve", return_value=[HIT, HIT]) as search,
         patch(BUILD + ".filter_accessible_artifact_ids", return_value=[]),
-        patch(DRAFT + "._get_openai_key", return_value="test"),
+        patch(DRAFT + ".study_model", return_value="test"),
         patch(DRAFT + "._chat", return_value=json.dumps(sample)) as chat,
         patch("app.services.job_service.complete_job", return_value={"output_id": 17}) as commit,
     ):
@@ -349,7 +357,7 @@ def test_invalid_results_do_not_charge_or_publish(kind, bad):
     with (
         patch(MATERIALS + ".get_artifact_ids_by_doc_type", return_value=[12]),
         patch(BUILD + ".multi_retrieve", return_value=[{**HIT, "storage_url": ""}]),
-        patch(DRAFT + "._get_openai_key", return_value="test"),
+        patch(DRAFT + ".study_model", return_value="test"),
         patch(DRAFT + "._chat", return_value=bad),
         patch("app.services.job_service.complete_job") as commit,
     ):

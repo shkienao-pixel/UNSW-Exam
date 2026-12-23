@@ -10,6 +10,7 @@ import pytest
 from app.core.exceptions import AppError, InsufficientCreditsError
 from app.services import credit_service
 from app.services.exams import grading, images, mock, questions, vision
+from app.services.study_models import StudyModel
 
 MCQ = {
     "id": 3,
@@ -78,7 +79,7 @@ def test_real_pdf_is_cropped_or_kept_readable_when_coordinates_are_unusable(star
         chat.return_value.choices[0].message.content = json.dumps(
             {"page_has_visual": True, "questions": [item]}
         )
-        rows = vision._extract_questions_vision(pdf, "test", MagicMock(), 1)
+        rows = vision._extract_questions_vision(pdf, StudyModel("openai", "test"), MagicMock(), 1)
         assert len(rows) == 1 and rows[0]["page_image_url"] == "url"
         image = pymupdf.Pixmap(upload.call_args.args[1])
         assert image.width == 300 and image.height == (120 if cropped else 450)
@@ -125,7 +126,7 @@ def test_single_choice_submission_is_local_and_settles_once(attempt):
     db, _, receipt = attempt
     with (
         patch.object(grading, "_load_questions", return_value={3: MCQ}),
-        patch.object(grading, "_get_openai_key") as key,
+        patch.object(grading, "study_model") as key,
     ):
         rows = grading.grade_answers(db, "u", "c", [ANSWER])
         assert rows == [
@@ -176,7 +177,7 @@ def test_failed_written_marking_never_creates_partial_attempts(attempt):
     db, _, receipt = attempt
     with (
         patch.object(grading, "_load_questions", return_value={3: MCQ, 5: SHORT}),
-        patch.object(grading, "_get_openai_key", return_value="mock"),
+        patch.object(grading, "study_model", return_value="mock"),
         patch.object(grading, "_grade_short_answers_batch"),
     ):
         with pytest.raises(AppError) as failure:

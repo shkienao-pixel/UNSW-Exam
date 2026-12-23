@@ -9,6 +9,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.services.study_models import StudyModel
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
@@ -180,7 +182,10 @@ class TestTranslateRoute:
 
         with (
             patch("app.routers.generate.get_course", return_value=MOCK_COURSE),
-            patch("app.services.generate_service._get_openai_key", return_value="test-key"),
+            patch(
+                "app.services.generate_service.study_model",
+                return_value=StudyModel("openai", "test-key"),
+            ),
             patch("openai.OpenAI", return_value=mock_openai),
         ):
             resp = client.post(
@@ -199,7 +204,7 @@ class TestTranslateRoute:
     def test_partial_translations_are_retryable(self, reply):
         with (
             patch("app.routers.generate.get_course", return_value=MOCK_COURSE),
-            patch("app.services.generate_service._get_openai_key", return_value="example"),
+            patch("app.services.generate_service.study_model", return_value="example"),
             patch("app.services.generate_service._chat", return_value=reply),
         ):
             result = client.post(

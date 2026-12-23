@@ -7,7 +7,7 @@ from supabase import Client
 from app.core.exceptions import AppError, InsufficientCreditsError
 from app.services import credit_service, image_storage
 from app.services.bilingual import choice_feedback
-from app.services.generate_service import _get_openai_key
+from app.services.study_models import study_model
 
 from . import receipts
 from .images import stable_answer
@@ -66,7 +66,7 @@ def _mark(db: Client, user_id: str, answers: list[dict], questions: dict[int, di
             batch.append((index, q, text))
     if batch:
         try:
-            _grade_short_answers_batch(results, batch, _get_openai_key(db))
+            _grade_short_answers_batch(results, batch, study_model(db))
         except Exception as exc:
             raise AppError("批改未完成，未扣积分，请重试。", 502) from exc
         if any(

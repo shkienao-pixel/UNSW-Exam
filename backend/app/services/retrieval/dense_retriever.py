@@ -51,7 +51,9 @@ def dense_retrieve(
     artifact_ids: list[int] | None = None,
 ) -> list[ChunkHit]:
     """Filter before ranking, then keep each passage's best bilingual score."""
-    if artifact_ids == [] or not queries or top_k <= 0:
+    from app.core.config import get_settings
+
+    if artifact_ids == [] or not queries or top_k <= 0 or not get_settings().study_embeddings:
         return []
     allowed = set(artifact_ids) if artifact_ids is not None else None
     try:

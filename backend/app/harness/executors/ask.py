@@ -10,8 +10,9 @@ from supabase import Client
 from app.core.config import get_settings
 from app.harness.types import GenerationRequest, GenerationResult, ResolvedContext
 from app.services import generate_service
-from app.services.bilingual import TUTOR_ANSWER_RULE
+from app.services.bilingual import TUTOR_ANSWER_RULE, split_pair
 from app.services.llm_key_service import get_api_key
+from app.services.study_models import StudyModel, study_model, tutor_messages, uses_deepseek
 from app.services.tutor_images import optional_diagram
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,24 @@ class AskExecutor:
             gpt_filter_chunks,
             should_generate_image,
         )
+
+        if uses_deepseek():
+            model = study_model(db)
+            answer = model.complete(
+                messages=tutor_messages(
+                    request.question, context.text, request.history, request.course_name
+                ),
+                fast=True,
+                temperature=0.25,
+                max_tokens=8192,
+            )
+            split_pair(answer)
+            return GenerationResult(
+                content=answer,
+                model_used=model.name(fast=True),
+                sources=context.sources if context.text.strip() else [],
+                extra={"image_url": None},
+            )
 
         openai_key: str = get_api_key("openai", db) or get_settings().openai_api_key
         gemini_key: Optional[str] = get_api_key("gemini", db)
@@ -62,7 +81,7 @@ class AskExecutor:
                 if filtered_context.strip()
                 else request.question
             )
-            answer = generate_service._chat(system, context_msg, openai_key)
+            answer = generate_service._chat(system, context_msg, StudyModel("openai", openai_key))
             model_used = "gpt-5.4"
 
         # ── Stage 3: 可选配图 ────────────────────────────────────────────────

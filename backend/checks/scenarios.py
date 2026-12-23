@@ -254,10 +254,28 @@ def exercise_jobs(origin: str):
         cards = start(BASE + "/generate/flashcards", {"artifact_ids": [1]})
         assert balance() == baseline
         job = take(cards)
-        reply = [{"type": "vocab", "front": "A local example", "back": "Gradients"}]
-        with patch("app.services.generate_service._chat", return_value=json.dumps(reply)) as mock:
+        reply = [
+            {
+                "type": "vocab",
+                "front": f"Gradient term {i}",
+                "back": "【English】\nGradient.\n\n【中文】\n梯度。",
+            }
+            for i in range(15)
+        ]
+        from app.services.study_models import StudyModel
+
+        examiner = json.dumps({"checks": [{"id": i + 1, "key": "OK"} for i in range(15)]})
+        with (
+            patch(
+                "app.services.generate_service.study_model",
+                return_value=StudyModel("openai", "offline"),
+            ),
+            patch.object(StudyModel, "complete", return_value=examiner) as checked,
+            patch("app.services.generate_service._chat", return_value=json.dumps(reply)) as mock,
+        ):
             asyncio.run(generation_worker._run_job(db, job, "release-check"))
             assert mock.called and "Sobel" in mock.call_args.args[1]
+            checked.assert_called_once()
         status = expect(user.get(BASE + "/jobs/" + cards))
         assert status["status"] == "done" and status["output_id"] and "claim_id" not in status, (
             status

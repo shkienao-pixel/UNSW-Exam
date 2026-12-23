@@ -12,8 +12,10 @@ from app.core.exceptions import InsufficientCreditsError, MissingStudyMaterial
 from app.harness.context_builders.default import DefaultContextBuilder
 from app.harness.types import GenerationRequest, ResolvedContext
 from app.services import credit_service
+from app.services.bilingual import split_pair
 from app.services.gemini_service import gemini_generate_answer_stream
 from app.services.llm_key_service import get_api_key
+from app.services.study_models import StudyModel, tutor_messages, uses_deepseek
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +30,8 @@ def stream_answer(db: Client, request: GenerationRequest) -> Iterator[str]:
     ref = str(uuid4())
     charged = False
     try:
-        key = get_api_key("gemini", db)
+        deepseek = uses_deepseek()
+        key = get_api_key("deepseek" if deepseek else "gemini", db)
         if not key:
             yield _event("error", message="问答服务暂不可用，请稍后再试。")
             return
@@ -41,13 +44,26 @@ def stream_answer(db: Client, request: GenerationRequest) -> Iterator[str]:
             yield _event("status", phase="filtering")
             context = DefaultContextBuilder().build(db, request)
         yield _event("status", phase="generating")
-        tokens = gemini_generate_answer_stream(
-            request.question,
-            context.text,
-            key,
-            history=request.history or [],
-            course_name=request.course_name,
-        )
+        used = get_settings().gemini_text_model
+        if deepseek:
+            model = StudyModel("deepseek", key)
+            used = model.name(fast=True)
+            tokens = model.stream(
+                messages=tutor_messages(
+                    request.question, context.text, request.history, request.course_name
+                ),
+                fast=True,
+                temperature=0.25,
+                max_tokens=8192,
+            )
+        else:
+            tokens = gemini_generate_answer_stream(
+                request.question,
+                context.text,
+                key,
+                history=request.history or [],
+                course_name=request.course_name,
+            )
         parts = []
         for token in tokens:
             if not token or (not charged and not token.strip()):
@@ -59,12 +75,14 @@ def stream_answer(db: Client, request: GenerationRequest) -> Iterator[str]:
             yield _event("token", text=token)
         if not parts:
             raise ValueError("Model returned no tokens")
+        if deepseek:
+            split_pair("".join(parts))
         yield _event(
             "done",
             answer="".join(parts),
             sources=context.sources,
             image_url=None,
-            model_used=get_settings().gemini_text_model,
+            model_used=used,
         )
     except MissingStudyMaterial as exc:
         yield _event(

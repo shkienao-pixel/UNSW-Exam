@@ -19,7 +19,11 @@ COURSE = "77777777-2222-4222-9222-222222222222"
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setenv("ANONYMIZED_TELEMETRY", "False")
-    monkeypatch.setattr(vectors, "get_settings", lambda: SimpleNamespace(chroma_path=tmp_path))
+    monkeypatch.setattr(
+        vectors,
+        "get_settings",
+        lambda: SimpleNamespace(chroma_path=tmp_path, study_embeddings=True),
+    )
     monkeypatch.setattr(
         vectors, "get_api_key", lambda *args: pytest.fail("Provider calls are not allowed")
     )

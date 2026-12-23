@@ -14,7 +14,9 @@ class DefaultExecutor:
             from app.services.exams.mock import draft_mock_questions
 
             rows = draft_mock_questions(db, request.course_id, request.extra)
-            return GenerationResult("", generate_service.STUDY_MODEL, [], extra={"questions": rows})
+            return GenerationResult(
+                "", generate_service.model_name(), [], extra={"questions": rows}
+            )
         if request.job_type == "quiz":
             return generate_service.draft_quiz(db, request, context)
         if request.job_type == "flashcards":

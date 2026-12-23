@@ -32,16 +32,14 @@ def extract_paper(supabase: Client, artifact: dict) -> None:
         pass  # status tracking is best-effort
 
     try:
-        from app.core.config import get_settings
         from app.services.exams.extraction import extract_questions_from_artifact
-        from app.services.llm_key_service import get_api_key
+        from app.services.study_models import study_model
 
-        openai_key = get_api_key("openai", supabase) or get_settings().openai_api_key
         questions = extract_questions_from_artifact(
             supabase,
             artifact_id,
             artifact["course_id"],
-            openai_key,
+            study_model(supabase),
         )
         final_status = "done" if questions else "failed"
         logger.info(
@@ -54,7 +52,7 @@ def extract_paper(supabase: Client, artifact: dict) -> None:
             "id", artifact_id
         ).execute()
     except Exception as exc:
-        logger.warning("extract_paper failed for artifact %s: %s", artifact_id, exc)
+        logger.warning("extract_paper failed for artifact %s (%s)", artifact_id, type(exc).__name__)
         try:
             supabase.table("artifacts").update({"extraction_status": "failed"}).eq(
                 "id", artifact_id

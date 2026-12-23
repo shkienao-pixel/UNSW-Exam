@@ -10,7 +10,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from supabase import Client
 
-import app.services.llm_key_service as key_svc
 from app.core.admin_access import require_admin
 from app.core.dependencies import get_current_user, get_db, require_member
 from app.services import course_content_service as svc
@@ -94,13 +93,12 @@ async def admin_refine_content(
     if not body.context.strip():
         raise HTTPException(status_code=422, detail="context must not be empty")
 
-    openai_key = key_svc.get_api_key("openai", db)
-    if not openai_key:
-        raise HTTPException(status_code=400, detail="OpenAI API key not configured")
+    from app.services.study_models import study_model
 
+    access = study_model(db)
     try:
         schema = await asyncio.to_thread(
-            generate_schema_from_context, body.context, content_type, openai_key
+            generate_schema_from_context, body.context, content_type, access
         )
         return svc.upsert_content(db, course_id, content_type, schema, status="draft")
     except ValueError:

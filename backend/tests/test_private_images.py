@@ -75,7 +75,7 @@ def test_answer_is_signed_for_the_grader_and_canonical_in_both_receipt_and_attem
             grading, "_load_questions", return_value={4: {"question_type": "short_answer"}}
         ),
         patch.object(grading.receipts, "claim", return_value={"claim_id": "one"}) as claim,
-        patch.object(grading, "_get_openai_key", return_value="test"),
+        patch.object(grading, "study_model", return_value="test"),
         patch.object(grading, "_grade_short_answers_batch", side_effect=mark),
         patch.object(grading.credit_service, "receipt", return_value={"ok": True}) as finish,
     ):
