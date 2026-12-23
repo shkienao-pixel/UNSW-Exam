@@ -10,7 +10,11 @@ import pytest
 from app.services import study_quality as quality
 from app.services.bilingual import pair, split_pair
 from app.services.exams.marking import _read_marks
-from app.services.study_arithmetic import conflicting_numbers, inconsistent_sum
+from app.services.study_arithmetic import (
+    conflicting_numbers,
+    exponential_mismatch,
+    inconsistent_sum,
+)
 from app.services.study_conditions import assumptions
 from app.services.study_progress import Stage, report, reporting
 
@@ -517,3 +521,40 @@ def test_question_premises_and_noise_model(question, reason, flag):
 )
 def test_units_and_sampling_ranges_are_bound_to_the_stated_convention(prompt, explanation, flag):
     assert bool(assumptions(prompt, "", explanation)) is flag
+
+
+@pytest.mark.parametrize(
+    "expr,wrong",
+    [
+        ("exp(-0.045π²) ≈ 0.6412", True),
+        ("结果为exp(−0.18π²) ≈ 0.1690。", True),
+        ("exp(-0.045π²) ≈ 0.6414", False),
+        ("exp(-0.18π²) ≈ 0.1692", False),
+        ("H=exp(-0.045*pi^2) = 0.64.", False),
+        ("e^(-2) ≈ 0.1353", False),
+        ("e^(-2) ≈ 0.1053", True),
+        ("1 + exp(-1) = 1.3679", False),
+        ("exp(-0.3) - exp(-0.4) ≈ 0.0705", False),
+        ("exp(-1) = 3.6788e-1", False),
+        ("exp(-0.50) = 0.606...", False),
+        ("exp(-0.5π²) ≈ 0.0072", False),
+        ("exp(-0.005π²) ≈ 0.9518", False),
+        ("exp(-1/2)=0.6065", False),
+    ],
+)
+def test_exponential_terms_are_checked_even_if_rounding_cancels(expr, wrong):
+    assert bool(exponential_mismatch(expr)) is wrong
+
+
+def test_inaccurate_intermediate_work_blocks_even_identical_bilingual_results():
+    row = {
+        "type": "vocab",
+        "front": "Compute the difference.",
+        "back": pair(
+            "Gains exp(-0.045π²) ≈ 0.6412 and exp(-0.18π²) ≈ 0.1690 give 0.472.",
+            "增益 exp(-0.045π²) ≈ 0.6412 和 exp(-0.18π²) ≈ 0.1690 得到 0.472。",
+        ),
+    }
+    assert any("0.64138" in e for e in quality._required(row, {"key": "OK"}))
+    with pytest.raises(ValueError, match="exponential"):
+        quality.finalize([row], 1)

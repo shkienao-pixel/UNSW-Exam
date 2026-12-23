@@ -58,6 +58,43 @@ def _value(text: str) -> Fraction:
     return value
 
 
+_EXP_VALUE = re.compile(
+    rf"(?<![a-zA-Z0-9_])(?:exp|e\s*\^)\s*\(\s*"
+    rf"(?P<factor>[+-]?\s*{_NUMBER})\s*(?P<pi>(?:\*\s*)?(?:π|pi)(?:²|\^2)?)?\s*\)"
+    rf"\s*(?:=|≈)\s*(?P<right>-?{_NUMBER})(?![a-zA-Z0-9%/×^]|[.,][0-9])"
+    rf"(?!\s*(?:[*×/+\-^]|\.{{3}}|…))",
+    re.I,
+)
+
+
+def exponential_mismatch(text: str) -> str | None:
+    """Check standalone numeric exponentials, never execute code or guess missing factors."""
+    expr = text.translate(str.maketrans("−×·", "-**"))
+    issues = []
+    for m in _EXP_VALUE.finditer(expr):
+        before = expr[: m.start()].rstrip()
+        if before.endswith(("+", "-", "*", "/", "^", "(", "√", "π", "⋅")):
+            continue
+        # If the exponent is itself rounded in a chain, extra precision cannot be inferred.
+        if re.search(r"≈\s*[^。，,;=\n]{0,42}=\s*$", before):
+            continue
+        power = float(re.sub(r"\s", "", m["factor"]))
+        if m["pi"]:
+            power *= math.pi ** (2 if m["pi"].endswith(("²", "^2")) else 1)
+        digits = len(m["right"].partition(".")[2])
+        if abs(power) > 30 or digits > 9:
+            continue
+        actual = math.exp(power)
+        if not math.isclose(
+            actual, float(m["right"]), rel_tol=1e-12, abs_tol=0.50001 * 10**-digits
+        ):
+            issues.append(
+                f"Recalculate the exponential in both languages: {m[0]} is inaccurate. "
+                f"The exponential is {actual:.12g}. Use full precision until the last step."
+            )
+    return " ".join(issues[:4]) or None
+
+
 def inconsistent_sum(text: str) -> bool:
     """Flag a demonstrably false arithmetic identity, allowing final-digit rounding."""
     text = text.translate(str.maketrans("−×÷", "-*/"))

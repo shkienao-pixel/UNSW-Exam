@@ -10,7 +10,11 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from app.services.bilingual import CHINESE_STYLE, pair, split_pair
-from app.services.study_arithmetic import conflicting_numbers, inconsistent_sum
+from app.services.study_arithmetic import (
+    conflicting_numbers,
+    exponential_mismatch,
+    inconsistent_sum,
+)
 from app.services.study_conditions import assumptions
 from app.services.study_models import StudyModel
 from app.services.study_progress import Stage, report
@@ -224,6 +228,8 @@ def _required(item: dict, solution: dict) -> list[str]:
             corrections.append(
                 "Align numbers, signs and inequalities in the two language versions."
             )
+        if error := exponential_mismatch(phrases[0]) or exponential_mismatch(phrases[1]):
+            corrections.append(error)
         if any(inconsistent_sum(text) for text in phrases):
             corrections.append(
                 "A numerical equality is false. Recompute both versions and the key."
@@ -400,6 +406,8 @@ def finalize(items: list[dict], expected_count: int, *, evidence: str = "") -> l
         en, zh = split_pair(item.get(field))
         if conflicting_numbers(en, zh):
             raise ValueError("Mismatched numerical translations")
+        if exponential_mismatch(en) or exponential_mismatch(zh):
+            raise ValueError("Invalid exponential approximation")
         if inconsistent_sum(en) or inconsistent_sum(zh):
             raise ValueError("Invalid arithmetic")
         item[field] = pair(en, zh)
