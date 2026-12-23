@@ -78,8 +78,16 @@ def inconsistent_sum(text: str) -> bool:
         except (ValueError, IndexError, ZeroDivisionError):
             continue
         digits = len(right.rstrip("%").partition(".")[2])
+        scaled = actual * (100 if right.endswith("%") else 1)
+        # A trailing ellipsis denotes a prefix of the expansion, not a rounded
+        # last digit. Check the exact prefix, including negative values.
+        if "." in right and text[m.end() :].lstrip().startswith(("...", "…")):
+            prefix = Fraction(right.rstrip("%"))
+            if int(scaled * 10**digits) != prefix * 10**digits:
+                return True
+            continue
         expected = float(right.rstrip("%"))
-        got = float(actual) * (100 if right.endswith("%") else 1)
+        got = float(scaled)
         if not math.isclose(expected, got, rel_tol=1e-10, abs_tol=0.501 * 10**-digits):
             return True
     return False

@@ -84,4 +84,20 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
         points.append(
             "State in the question that the filtered spectrum is conjugate symmetric, otherwise the inverse transform can be complex."
         )
+    if (
+        re.search(r"expected (?:squared |prediction )|bias[-– ]variance|e\s*\[\s*\(\s*y\s*-", q)
+        and re.search(r"var\s*\(|variance", q)
+        and re.search(r"noise|epsilon|ε", q)
+        and re.search(r"bias|variance", reason)
+        and not re.search(
+            r"independen|uncorrelated|covariance|cov\s*\(|fresh (?:test|observation)|new observation|bias\s*(?:\^?2|squared)\s*\+",
+            q,
+        )
+        and not re.search(r"insufficient|cannot|not enough|undetermined|depends", answer)
+    ):
+        points.append(
+            "For a numerical bias-variance decomposition at fixed x, specify fresh zero-mean "
+            "test noise independent of the fitted predictor (or zero covariance), otherwise the "
+            "cross term need not vanish. Give the bias convention before squaring."
+        )
     return points

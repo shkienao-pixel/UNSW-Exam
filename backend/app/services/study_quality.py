@@ -29,6 +29,8 @@ ITEM_RULES = """Write self-contained English questions for an international stud
   Give concrete inputs. State the exact formula convention, boundary and tie handling IN THE QUESTION.
   Label trends as such. Make sure the data uniquely implies the answer. Beware of duplicate data,
   hidden sampling assumptions and differences between continuous and discrete transforms.
+  When adding variances justify zero covariance. For prediction risk specify an independent
+  test draw. For numerical translations keep rounded values, signs and inequality direction.
 - Compute BEFORE writing distractors. Recalculate from original values, include a compact substitution
   and state rounding precision. Never fabricate what wrong arithmetic a distractor came from. Do not
   repeat a concept as both a recall prompt and a choice question. Do not number the questions.
