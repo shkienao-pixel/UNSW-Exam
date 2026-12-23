@@ -84,6 +84,12 @@ def _normalized(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).split()).casefold()
 
 
+def _copied(prompt: str, source: str) -> bool:
+    # Formatting changes or replacing Unicode exponent digits do not create a new exercise.
+    compact = re.sub(r"[\s^$\\{}]", "", prompt)
+    return len(compact) >= 32 and compact in re.sub(r"[\s^$\\{}]", "", source)
+
+
 def _prompt(item: dict) -> str:
     return item.get("question") or item.get("front") or item.get("question_text") or ""
 
@@ -281,11 +287,7 @@ def review(model: StudyModel, task: str, evidence: str, items: list[dict]) -> li
         seen = {_normalized(_prompt(item)) for i, item in result.items() if i not in pending}
         for i, item in pending.items():
             clean = _normalized(_prompt(item))
-            if (
-                not re.search("[a-z]", clean)
-                or clean in seen
-                or (len(clean) >= 65 and clean in source)
-            ):
+            if not re.search("[a-z]", clean) or clean in seen or _copied(clean, source):
                 required[i].append("Replace this duplicate, non-English or copied question.")
             seen.add(clean)
         defects = sum(bool(v) for v in required.values())
@@ -315,7 +317,7 @@ def finalize(items: list[dict], expected_count: int, *, evidence: str = "") -> l
     for item in items:
         prompt = item.get("question") or item.get("front") or item.get("question_text") or ""
         clean = _normalized(prompt)
-        if not re.search("[a-z]", clean) or clean in seen or (len(clean) >= 65 and clean in source):
+        if not re.search("[a-z]", clean) or clean in seen or _copied(clean, source):
             raise ValueError("Repeated, missing, or copied prompt")
         seen.add(clean)
         options = item.get("options")

@@ -41,16 +41,23 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
         points.append(
             "Multiple modes alone cannot guarantee a mistake. Give centroid and query coordinates and ask which class is selected."
         )
-    if re.search(r"difference of gaussians?|\bdog filter\b", text):
+    if re.search(
+        r"difference[- ]of[- ]gaussians?|\bdog(?:\s+filter|\s*\(|\s*=|\s+kernel)|\bdog\b(?=.*gaussian)",
+        text,
+    ):
         if re.search(
-            r"high[- ]?pass|low[- ]?pass|band[- ]?pass|laplacian|dc (?:gain|response)", text
+            r"high[- ]?(?:pass|frequenc)|low[- ]?pass|band[- ]?pass|laplacian|dc (?:gain|response)",
+            text,
         ):
             if not re.search(
                 r"equal (?:weight|amplitude|area|coefficient|gain)|unit[- ](?:sum|integral|area|mass)|normali[sz]ed|a_?1\s*=\s*a_?2",
                 q,
             ) or (
-                re.search("high[- ]?pass", answer)
-                and not re.search("not |rather than|unlike", answer)
+                re.search("high[- ]?(?:pass|frequenc)", answer)
+                and not re.search(
+                    "not |rather than|unlike|suppress|attenuat|approach|tends to|vanish|zero",
+                    answer,
+                )
             ):
                 points.append(
                     "Rewrite as a DC-gain calculation with two explicitly unit-integral Gaussians "

@@ -12,13 +12,14 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_BIN || undefined,
   args: ['--no-proxy-server', '--disable-dev-shm-usage'],
 })
-const page = await browser.newPage({
+const context = await browser.newContext({
   baseURL: base,
   locale: 'zh-CN',
   timezoneId: 'Asia/Shanghai',
   viewport: { width: 1330, height: 930 },
   serviceWorkers: 'block',
 })
+const page = await context.newPage()
 page.setDefaultTimeout(18000)
 const errors = []
 let course = ''
@@ -99,7 +100,7 @@ try {
     const canvas = page.locator('.pdf-sheet canvas')
     await expect(canvas).toBeVisible(timeout)
     const pagenum = page.getByLabel('讲义页码', { exact: true })
-    const n = c.code === 'COMP9517' ? '16' : '15'
+    const n = c.code === 'COMP9517' ? '16' : '20'
     await pagenum.fill(n)
     await pagenum.press('Enter')
     await expect(pagenum).toHaveValue(n)
@@ -155,9 +156,9 @@ try {
       if (await exact.count()) {
         const href = await exact.first().getAttribute('href')
         const pageNumber = new URL(href, base).searchParams.get('page')
-        const viewer = await page.context().newPage()
+        const viewer = await context.newPage()
         const opened = viewer.waitForRequest((r) => new URL(r.url()).origin === storage.origin, timeout)
-        await viewer.goto(new URL(href, base).href)
+        await viewer.goto(new URL(href, base).href, { waitUntil: 'commit' })
         const file = await opened
         assert.ok(new URL(file.url()).pathname.endsWith('/' + c.id + '.pdf'))
         assert.ok(Number(pageNumber) > 0)

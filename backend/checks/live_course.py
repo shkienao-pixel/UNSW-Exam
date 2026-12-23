@@ -215,7 +215,7 @@ def eye(user, base, item, show):
 
     from app.services.bilingual import split_pair
 
-    page_no = {"COMP9517": 16, "COMP9417": 15}[item["code"]]
+    page_no = {"COMP9517": 16, "COMP9417": 20}[item["code"]]
     with fitz.open(stream=item["data"], filetype="pdf") as document:
         page = document[page_no - 1]
         image = page.get_pixmap(matrix=fitz.Matrix(1.4, 1.4), alpha=False).tobytes("png")
