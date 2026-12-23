@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
-TUTOR_ANSWER_RULE = """Regardless of the question language, use Markdown with both headings
+CHINESE_STYLE = (
+    "Write fluent Simplified Chinese that a student could read without the English section. "
+    "Translate technical nouns. For one or two key terms give the Chinese first and the English "
+    "in parentheses once, e.g. 残差（residual）. Use just the Chinese form afterwards. "
+    "Preserve standard acronyms, code, symbols, class labels, formulas, and units."
+)
+
+TUTOR_ANSWER_RULE = f"""Regardless of the question language, use Markdown with both headings
 on their own lines in this order. Start at the first heading, with no preamble or extra headings.
 Write each heading exactly once. Give a complete answer under each heading.
 【English】
 Start with an exam-ready conclusion in English, then explain the reasoning.
 【中文】
-Repeat the full conclusion and reasoning in Simplified Chinese. Keep key English terminology.
+Repeat the full conclusion and reasoning in Simplified Chinese. {CHINESE_STYLE}
 Preserve the same facts, symbols, units, code and numbers across both versions."""
 
 
@@ -22,7 +29,7 @@ def answer_rule(fields: str) -> str:
         f"Write {fields} as a bilingual string in exactly this form: "
         r'"【English】\n<concise exam-ready answer in English>\n\n【中文】\n<完整对应的简体中文解答>". '
         "Use the same reasoning, conclusions, numbers, symbols, code and units in both versions. "
-        "Retain key English terminology in the Chinese version. Do not reveal answers in questions. "
+        f"{CHINESE_STYLE} Do not reveal answers in questions. "
         "Do not translate or append text to option keys, IDs or file names.\n"
     )
 

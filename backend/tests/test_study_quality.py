@@ -377,3 +377,43 @@ def test_bias_variance_decomposition_needs_independent_test_noise():
 )
 def test_other_nearest_neighbour_and_pixel_calculations_do_not_need_a_rewrite(q, answer):
     assert assumptions(q, answer, "") == []
+
+
+@pytest.mark.parametrize(
+    "question,claim",
+    [
+        (
+            "A student reports 100% training-set accuracy for a 1-nearest-neighbour classifier. How does LOOCV help?",
+            "1-NN training error is always zero because each stored training point is closest to itself.",
+        ),
+        (
+            "Describe 1-NN and validation.",
+            "It gives 100% training accuracy, so use cross-validation.",
+        ),
+        (
+            "Why is (-1)^(x+y) used before the DFT?",
+            "It shifts the spectrum by (M/2,N/2) so zero frequency is centred.",
+        ),
+    ],
+)
+def test_conditions_also_apply_to_explanations_and_open_card_backs(question, claim):
+    assert assumptions(question, "", claim)
+
+
+@pytest.mark.parametrize(
+    "question,claim",
+    [
+        (
+            "Discuss 1-NN and LOOCV.",
+            "With distinct features and self-matches, training error is zero.",
+        ),
+        ("For 1-NN what is the training error?", "It is not necessarily zero."),
+        (
+            "How is 1-NN training error different from LOOCV?",
+            "LOOCV excludes each point and gives zero here.",
+        ),
+        ("What does (-1)^(x+y) do to the DFT?", "For even dimensions it centres the spectrum."),
+    ],
+)
+def test_qualified_statements_on_cards_survive_review(question, claim):
+    assert not assumptions(question, "", claim)

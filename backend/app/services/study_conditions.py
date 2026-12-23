@@ -14,19 +14,33 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
     ]
     text = q + " " + answer + " " + reason
     points = []
+    # LOOCV in the *question* does not justify an unconditional claim about
+    # resubstitution in the explanation. Inspect reference backs as well as MCQs.
+    metric = (
+        r"(?:train(?:ing)?[- ](?:(?:set|data)[- ])?(?:error|accuracy|misclassification|performance)"
+        r"|resubstitution|error (?:rate )?on (?:the )?training"
+        r"|classif(?:y|ies) (?:all |each |every )(?:the )?training)"
+    )
+    perfect = r"(?:\bzero\b|(?<![\d.])0(?![.\d])|100\s*%|\bperfect(?:ly)?\b)"
+    claim = answer + " " + reason
     if (
         re.search(r"\b(?:1|one)[ -]?(?:nn|nearest)|\bk\s*=\s*1\b", text)
-        and re.search(
-            r"train(?:ing)?[- ](?:set |data )?(?:error|accuracy|misclassification|performance)|resubstitution|error (?:rate )?on (?:the )?training|classif(?:y|ies) (?:all |each |every )(?:the )?training",
-            q + " " + answer,
+        and (
+            re.search(rf"{metric}[^.;!?\n]{{0,36}}{perfect}|{perfect}[\s-]{{1,4}}{metric}", claim)
+            or (
+                re.search(metric, q)
+                and re.search(perfect, answer or reason)
+                and not re.search(
+                    r"leave.one.out|\bloocv\b|cross.validation|exclud(?:ed|es?|ing) (?:itself|the query)",
+                    q,
+                )
+            )
         )
-        and re.search(r"\bzero\b|(?<![\d.])0(?![.\d])|100\s*%|perfect", answer or reason)
         and not re.search(
-            r"leave.one.out|\bloocv\b|cross.validation|exclud(?:ed|es?|ing) (?:itself|the query)", q
-        )
-        and not re.search(
-            r"distinct|unique|duplicat|conflicting|no ties|breaks? ties|tie.break|unless|not (?:always|guaranteed|necessarily)",
-            q + " " + answer,
+            r"distinct|unique|duplicat|conflicting|no ties|breaks? ties|tie.break|unless|"
+            r"not (?:always|guaranteed|necessarily)|may (?:not|be)|need not|cannot guarantee|"
+            r"different labels|identical (?:inputs|features|vectors)",
+            text,
         )
     ):
         points.append(
@@ -78,11 +92,9 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
         and re.search("dft|fourier|spectrum|frequenc", text)
         and re.search(
             r"shift|dc (?:term|component)|center|centre|zero.frequency|origin|half.grid",
-            q + " " + answer,
+            text,
         )
-        and not re.search(
-            r"\b(?:even|odd|parity)\b|\d+\s*(?:[×x]|-?by-?|\\times)\s*\d+", q + " " + answer
-        )
+        and not re.search(r"\b(?:even|odd|parity)\b|\d+\s*(?:[×x]|-?by-?|\\times)\s*\d+", text)
         and not re.search(
             r"\bat (?:the )?(?:pixel|position|coordinate)|\bmultiplier\b|pixel (?:intensity|value)|h\(u,\s*v\)\s*=\s*1\b",
             q,
