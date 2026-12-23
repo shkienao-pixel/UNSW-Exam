@@ -7,7 +7,13 @@ export const metadata: Metadata = {
   title: { default: 'Exam Master', template: '%s · Exam Master' },
   description: '用英文原题练习，核对英文范例与中文解析。Bilingual study tools for lectures and past exams.',
   manifest: '/manifest.json',
-  icons: { apple: '/icons/icon-192x192.png', icon: '/mark.svg' },
+  icons: {
+    icon: [
+      { url: '/favicon.ico?v=em1', sizes: '16x16 32x32 48x48', type: 'image/x-icon' },
+      { url: '/icons/exam-master-32.png', sizes: '32x32', type: 'image/png' },
+    ],
+    apple: { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+  },
   appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Exam Master' },
   formatDetection: { telephone: false },
 }

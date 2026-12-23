@@ -53,6 +53,7 @@
 }
 .book-hero {
   display: flex;
+  overflow-x: clip;
   flex-direction: column;
   align-items: center;
   text-align: center;

@@ -1,6 +1,28 @@
 import { pick } from './pick'
 import { test, expect, fixtures, capture } from './fixture'
 
+test('the tab and home screen icons decode and the root favicon matches', async ({ page, request }) => {
+  await fixtures(page, { signedIn: false })
+  await page.goto('/')
+  const sizes = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) =>
+    Promise.all(
+      links.map(async (link) => {
+        const image = new Image()
+        image.src = (link as HTMLLinkElement).href
+        await image.decode()
+        return [new URL(image.src).pathname, image.naturalWidth, image.naturalHeight]
+      }),
+    ),
+  )
+  expect(sizes).toContainEqual(['/icons/exam-master-32.png', 32, 32])
+  expect(sizes).toContainEqual(['/apple-touch-icon.png', 180, 180])
+  // Playwright aborts unversioned favicon requests when page routing is active.
+  const href = await page.locator('link[rel="icon"][type="image/x-icon"]').getAttribute('href')
+  const fallback = await request.get('/favicon.ico')
+  expect(fallback.ok()).toBe(true)
+  expect(await fallback.body()).toEqual(await (await request.get(href!)).body())
+})
+
 test('guest enters from the landing, flips and scores a local set without server writes', async ({
   page,
 }) => {
