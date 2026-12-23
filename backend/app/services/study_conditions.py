@@ -16,8 +16,14 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
     points = []
     if (
         re.search(r"\b(?:1|one)[ -]?(?:nn|nearest)|\bk\s*=\s*1\b", text)
-        and "train" in text
-        and re.search(r"zero|\b0\b|100\s*%|perfect", answer or reason)
+        and re.search(
+            r"train(?:ing)?[- ](?:set |data )?(?:error|accuracy|misclassification|performance)|resubstitution|error (?:rate )?on (?:the )?training|classif(?:y|ies) (?:all |each |every )(?:the )?training",
+            q + " " + answer,
+        )
+        and re.search(r"\bzero\b|(?<![\d.])0(?![.\d])|100\s*%|perfect", answer or reason)
+        and not re.search(
+            r"leave.one.out|\bloocv\b|cross.validation|exclud(?:ed|es?|ing) (?:itself|the query)", q
+        )
         and not re.search(
             r"distinct|unique|duplicat|conflicting|no ties|breaks? ties|tie.break|unless|not (?:always|guaranteed|necessarily)",
             q + " " + answer,
@@ -65,13 +71,26 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
                     "to zero at high frequencies. The passband is intermediate. Do not identify "
                     "edge enhancement with a pure high-pass response."
                 )
-    if re.search(r"\(-1\)\s*(?:\^|x\+y)|checkerboard", text) and re.search(
-        "dft|fourier|spectrum|frequenc", text
+    # A half-grid shift is exact for even dimensions. A local sign or
+    # multiplication question is well-defined without knowing the array size.
+    if (
+        re.search(r"\(-1\)\s*(?:\^|x\+y)|checkerboard", text)
+        and re.search("dft|fourier|spectrum|frequenc", text)
+        and re.search(
+            r"shift|dc (?:term|component)|center|centre|zero.frequency|origin|half.grid",
+            q + " " + answer,
+        )
+        and not re.search(
+            r"\b(?:even|odd|parity)\b|\d+\s*(?:[×x]|-?by-?|\\times)\s*\d+", q + " " + answer
+        )
+        and not re.search(
+            r"\bat (?:the )?(?:pixel|position|coordinate)|\bmultiplier\b|pixel (?:intensity|value)|h\(u,\s*v\)\s*=\s*1\b",
+            q,
+        )
     ):
-        if not re.search(r"\beven\b|[02468]\s*[×x]\s*\d*[02468]\b", q):
-            points.append(
-                "State in the question that the DFT uses an image with both dimensions even for an exact half-grid frequency shift."
-            )
+        points.append(
+            "State in the question that the DFT uses an image with both dimensions even for an exact half-grid frequency shift."
+        )
     if (
         "imaginary" in text
         and re.search("inverse (?:2d )?(?:dft|fourier)|idft|ifft", text)

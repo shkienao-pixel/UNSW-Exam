@@ -257,7 +257,9 @@ def _edit_batch(
                 retry=(
                     "\nYour last reply did not validate. Return one nonempty JSON object with a repairs array and NO Markdown. "
                     + (
-                        f"Use the IDs from the items, including full corrections for {sorted(required_ids)}."
+                        f"Rewrite the prompts for {sorted(required_ids)} using different values or examples. "
+                        "Make every required assumption explicit even if it seems obvious. "
+                        "Preserve type and visual, recalculate answer and distractors. Never echo the unchanged original."
                         if required_ids
                         else 'If there is nothing to fix, output exactly {"repairs":[]}.'
                     )

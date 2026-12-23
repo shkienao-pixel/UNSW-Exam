@@ -342,3 +342,38 @@ def test_bias_variance_decomposition_needs_independent_test_noise():
         "Bias squared plus two variances.",
     )
     assert not assumptions(q, "Insufficient information", "The covariance is unknown.")
+
+
+@pytest.mark.parametrize(
+    "q,answer",
+    [
+        ("An 8-by-8 image is multiplied by (-1)^(x+y) to shift its DFT. Where is DC?", "At (4,4)."),
+        (
+            "With (-1)^(x+y) in a centered DFT workflow, at pixel (x,y)=(5,2), what is the multiplier?",
+            "-1",
+        ),
+        (
+            "In a DFT pipeline with H(u,v)=1, what if the final (-1)^(x+y) is omitted at the pixel (1,2)?",
+            "-40",
+        ),
+        (
+            "Given labelled training points and a new query use 1-nearest-neighbour to predict its label.",
+            "Class 0, since the nearest point is class 0.",
+        ),
+        (
+            "Classify training data using 1-NN leave-one-out cross-validation. What is the error?",
+            "0.20",
+        ),
+        (
+            "For 1-NN with many irrelevant features, how should the training data be weighted?",
+            "Set the useless weights to zero.",
+        ),
+        (
+            "Is training error for 1-NN always zero?",
+            "Not necessarily. Duplicates can have conflicting labels.",
+        ),
+        ("Compute the 1-NN training error given this data.", "0.25"),
+    ],
+)
+def test_other_nearest_neighbour_and_pixel_calculations_do_not_need_a_rewrite(q, answer):
+    assert assumptions(q, answer, "") == []
