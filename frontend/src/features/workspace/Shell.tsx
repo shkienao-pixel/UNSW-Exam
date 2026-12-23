@@ -111,15 +111,7 @@ function Navigation({ close, feedback }: { close: () => void; feedback: () => vo
                   value={course.id}
                   options={mine.map((c) => ({
                     ...courseOption(c),
-                    icon: (
-                      <Image
-                        src={'/' + coverFor(c).file + '.svg'}
-                        alt=""
-                        width={29}
-                        height={26}
-                        unoptimized
-                      />
-                    ),
+                    icon: <Image src={coverFor(c).icon} alt="" width={22} height={22} unoptimized />,
                   }))}
                   onChange={(next) => {
                     const mode = params.get('view') === 'outline' ? 'outline' : params.get('mode')
@@ -187,7 +179,7 @@ function Navigation({ close, feedback }: { close: () => void; feedback: () => vo
                     aria-label={c.code}
                     title={c.code + ' · ' + courseTitle(c)}
                   >
-                    <Image src={'/' + coverFor(c).file + '.svg'} alt="" width={26} height={22} unoptimized />
+                    <Image src={coverFor(c).icon} alt="" width={21} height={21} unoptimized />
                     <span className="course-link-name">
                       {c.code}
                       <CourseTitle course={c} />

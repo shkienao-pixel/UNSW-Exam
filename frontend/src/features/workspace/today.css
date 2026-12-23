@@ -25,11 +25,6 @@
   gap: 20px;
   padding: 18px 26px;
   min-height: 104px;
-  background: linear-gradient(
-    110deg,
-    color-mix(in srgb, var(--blue-soft) 58%, var(--paper)),
-    var(--paper) 82%
-  );
 }
 .today-copy {
   display: grid;
@@ -135,37 +130,42 @@
   letter-spacing: -0.055em;
 }
 .today-symbol {
-  background: linear-gradient(146deg, #5edcff, #1985fc 47%, #334be4);
-  color: white;
-  box-shadow:
-    0 8px 18px #1273f62b,
-    inset 0 1px 2px #ffffffa8;
+  background: var(--blue-soft);
+  color: var(--blue);
+  box-shadow: none;
   border: none;
-}
-.today-symbol::before {
-  content: '';
-  position: absolute;
-  inset: -20%;
-  background: linear-gradient(110deg, transparent 30%, #ffffff64 50%, transparent 70%);
-  transform: translateX(-110%);
 }
 .can-resume .today-symbol {
   border-radius: 50%;
+  background: transparent;
 }
-.can-resume .today-symbol svg:last-child {
-  transform: translateX(1px);
+.can-resume .today-symbol::before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: inherit;
+  background: var(--blue-soft);
+}
+.can-resume .today-symbol:has(.continue-ring)::before {
+  inset: 15%;
+}
+.resume-play,
+.can-resume .today-symbol .lucide {
+  position: relative;
+  width: 40%;
+  height: 40%;
 }
 .continue-ring {
   position: absolute;
   inset: 0;
   transform: rotate(-90deg);
-  stroke-width: 2.5;
+  stroke-width: 3;
   stroke-linecap: round;
   fill: none;
-  stroke: #fff5;
+  stroke: color-mix(in srgb, var(--blue) 16%, transparent);
 }
 .continue-ring circle + circle {
-  stroke: white;
+  stroke: var(--blue);
 }
 .today-jump {
   display: flex;
@@ -203,8 +203,12 @@
   .study-today {
     animation: pop-in 0.35s var(--ease);
   }
-  .today-symbol::before {
-    animation: today-shine 1.1s 0.24s var(--ease);
+  .can-resume .today-symbol::before,
+  .resume-play {
+    transition:
+      background-color 0.25s,
+      color 0.25s,
+      transform 0.35s var(--ease);
   }
   .continue-ring circle + circle {
     animation: continue-point 0.82s var(--ease);
@@ -214,15 +218,16 @@
       stroke-dashoffset: 100;
     }
   }
-  @keyframes today-shine {
-    to {
-      transform: translateX(110%);
-    }
-  }
   @media (hover: hover) {
     .today-exam:hover .calendar-icon,
     .today-start:hover .today-symbol {
-      transform: scale(1.08) rotate(-7deg);
+      transform: scale(1.06);
+    }
+    .can-resume:is(:hover, :focus-visible) .today-symbol::before {
+      background-color: var(--action);
+    }
+    .can-resume:is(:hover, :focus-visible) .today-symbol svg:last-child {
+      color: white;
     }
     .can-resume:hover .today-forward,
     .today-exam:hover .today-link svg,
@@ -342,10 +347,8 @@
   min-height: 32px;
 }
 .plan-resume.finished .today-symbol {
-  background: linear-gradient(145deg, #38d6b2, #038363);
-  box-shadow:
-    0 8px 18px #13b98028,
-    inset 0 1px 2px #ffffffa8;
+  color: var(--green);
+  background: var(--green-soft);
 }
 .plan-resume.finished .today-place {
   color: var(--green);

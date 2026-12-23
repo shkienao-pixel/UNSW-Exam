@@ -154,10 +154,10 @@
   min-width: 0;
 }
 .course-shortcut img {
-  width: 26px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   object-fit: contain;
-  margin-inline: -4px -3px;
+  margin-inline: -1px;
   flex-shrink: 0;
 }
 .course-shortcut {
@@ -442,6 +442,10 @@
   font-weight: 480;
   color: var(--muted);
   gap: 2px;
+}
+.course-link-name .course-name > span {
+  white-space: normal;
+  text-wrap: pretty;
 }
 .course-link-name .course-name [lang='zh-CN'] {
   font-size: 12px;

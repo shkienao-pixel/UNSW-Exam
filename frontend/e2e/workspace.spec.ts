@@ -57,6 +57,67 @@ test('registration, OTP and sign in', async ({ page }) => {
   expect(calls.find((c) => c.path === '/auth/verify-otp')?.body).toMatchObject({ token: '12345678' })
 })
 
+test('course covers follow the system theme without hiding either course title or changing the link', async ({
+  page,
+}) => {
+  const examples = [
+    ['COMP 9517', 'vision'],
+    ['COMP9417', 'learning'],
+    ['COMP9024', 'data'],
+    ['MATH1151', 'paper'],
+  ]
+  const courses = examples.map(([code, id]) => ({ code, id, name: code }))
+  const calls = await fixtures(page, {
+    override(route, { path }) {
+      if (path === '/courses') return route.fulfill({ json: courses })
+      if (path === '/enrollments/status')
+        return route.fulfill({
+          json: {
+            current_term: 'T3',
+            current_year: 2026,
+            enrolled_course_ids: courses.map((c) => c.id),
+            slots_used: courses.length,
+            slots_remaining: 0,
+            max_per_term: 4,
+            enrollment_cost: 100,
+          },
+        })
+    },
+  })
+  await page.goto('/dashboard')
+  const cards = page.locator('.course-tile')
+  await expect(cards).toHaveCount(courses.length)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    for (const [code, id] of examples) {
+      const card = cards.filter({ hasText: code })
+      await card.scrollIntoViewIfNeeded()
+      const art = card.locator('.course-art img')
+      const asset = '/course-' + id + (colorScheme === 'dark' ? '-dark' : '') + '.webp'
+      await expect
+        .poll(() =>
+          art.evaluate(
+            (img: HTMLImageElement) =>
+              img.complete && img.naturalWidth > 0 && new URL(img.currentSrc).pathname,
+          ),
+        )
+        .toBe(asset)
+      await expect(art).toHaveAttribute('alt', '')
+      await expect(card.locator('[lang="en"]')).toBeVisible()
+      await expect(card.locator('[lang="zh-CN"]')).toBeVisible()
+      await expect(card).toHaveAttribute('href', `/courses/${id}?view=flashcards`)
+      expect(await card.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+    }
+    await capture(page, `course-covers-${colorScheme}`)
+  }
+  await page.getByRole('searchbox').fill('计算机视觉')
+  await expect(cards).toHaveCount(1)
+  await expect(cards.locator('.focus-frame')).toBeVisible()
+  await cards.press('Enter')
+  await expect(page).toHaveURL(/courses\/vision/)
+  expect(calls.filter((c) => c.method !== 'GET')).toEqual([])
+})
+
 test('term enrollment and search', async ({ page }) => {
   const calls = await fixtures(page)
   await page.goto('/dashboard')

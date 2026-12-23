@@ -20,16 +20,31 @@ import './catalog.css'
 function CourseTile({ course, wide }: { course: Course; wide: boolean }) {
   const { lang } = useLang()
   const { guest } = useWorkspace()
-  const { file, palette } = coverFor(course)
-  const book = file === 'open-book'
+  const { artwork, palette } = coverFor(course)
   return (
     <Link
       prefetch={false}
       href={courseUrl(course.id)}
-      className={'course-tile panel hue-' + palette + (wide ? ' wide' : '') + (book ? '' : ' subject')}
+      className={'course-tile panel hue-' + palette + (wide ? ' wide' : '')}
+      data-art={artwork}
     >
-      <div className="course-art">
-        <Image src={`/${file}.svg`} unoptimized width={book ? 560 : 300} height={book ? 261 : 252} alt="" />
+      <div className="course-art" aria-hidden>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcSet={`/course-${artwork}-dark.webp`} />
+          <Image src={`/course-${artwork}.webp`} fill unoptimized alt="" />
+        </picture>
+        {artwork === 'vision' && (
+          <svg
+            className="focus-frame"
+            viewBox="0 0 100 88"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+          >
+            <path d="M18 2H8Q2 2 2 8V20M82 2H92Q98 2 98 8V20M2 68V80Q2 86 8 86H18M98 68V80Q98 86 92 86H82" />
+            <path d="M45 44H55M50 39V49" />
+          </svg>
+        )}
       </div>
       <div className="tile-content">
         <span className="tile-code">{course.code}</span>
@@ -79,7 +94,7 @@ export default function Catalog() {
       </div>
     )
   return (
-    <div className="page catalog" data-sample={guest || undefined}>
+    <div className="page catalog">
       <PageHead
         title={guest ? (zh ? '示例课程' : 'Sample course') : t('my_courses')}
         detail={
@@ -108,7 +123,7 @@ export default function Catalog() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label={zh ? '搜索课程' : 'Search courses'}
-                placeholder={zh ? '课号、英文名或中文名' : 'Code or course name'}
+                placeholder={zh ? '课号或中英文名' : 'Code or name'}
               />
               {search && (
                 <Tool label={zh ? '清除' : 'Clear'} onClick={() => setSearch('')}>

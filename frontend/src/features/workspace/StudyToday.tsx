@@ -6,7 +6,6 @@ import {
   ArrowRight,
   CalendarPlus,
   ChevronRight,
-  Play,
   BookOpenText,
   PencilLine,
   CircleCheck,
@@ -204,7 +203,6 @@ function Continue({
               ? '历年真题'
               : 'Past papers'
             : t(feature.labelKey)
-  const Icon = paper !== null ? PencilLine : Play
   const progress = deck ? deck.index / roundLength(deck) : 0
   return (
     <Link prefetch={false} className="today-start can-resume" href={continueLink(place, paper)}>
@@ -212,17 +210,25 @@ function Continue({
         {deck && (
           <svg viewBox="0 0 60 60" className="continue-ring">
             <circle cx="30" cy="30" r="27" />
-            <circle
-              cx="30"
-              cy="30"
-              r="27"
-              pathLength="100"
-              strokeDasharray="100"
-              strokeDashoffset={100 - progress * 100}
-            />
+            {progress > 0 && (
+              <circle
+                cx="30"
+                cy="30"
+                r="27"
+                pathLength="100"
+                strokeDasharray="100"
+                strokeDashoffset={100 - progress * 100}
+              />
+            )}
           </svg>
         )}
-        <Icon size={21} fill={paper === null ? 'currentColor' : 'none'} />
+        {paper === null ? (
+          <svg className="resume-play" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 5.6c0-1.8 1.8-2.7 3.3-1.8l10.3 6.4c1.5.9 1.5 2.7 0 3.6L9.3 20.2C7.8 21.1 6 20.2 6 18.4Z" />
+          </svg>
+        ) : (
+          <PencilLine size={22} />
+        )}
       </span>
       <span className="today-copy">
         <span className="today-kicker">
