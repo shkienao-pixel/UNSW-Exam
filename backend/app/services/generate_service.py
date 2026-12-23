@@ -126,20 +126,74 @@ def _evidence(context: ResolvedContext) -> str:
     return "\n\n".join(parts) if parts else context.text
 
 
-def _anchor_page(context: ResolvedContext, aid: int, phrase: str) -> int | None:
-    """Offer a page jump only for a unique, verbatim phrase inside an explicitly paged source."""
-    target = " ".join(phrase.split()).casefold()
-    if len(target) < 12 or len(target) > 140:
+def _words(value: str) -> str:
+    import unicodedata
+
+    return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", value).casefold()))
+
+
+def _unique_page(pages: list[str], phrase: str) -> int | None:
+    """Require unique supporting words, never infer a page from a merged [Slide n] chunk."""
+    target = _words(phrase)
+    if len(target) < 12 or len(target) > 140 or len(target.split()) < 3:
         return None
-    fragments = [chunk["content"] for chunk in context.chunks if chunk["artifact_id"] == aid]
-    if not fragments and len(context.sources) == 1:
-        fragments = [context.text]
-    pages = set()
-    for text in fragments:
-        for n, passage in re.findall(r"(?s)\[Page (\d+)\](.*?)(?=\[Page \d+\]|$)", text):
-            if " ".join(passage.split()).casefold().find(target) >= 0 and 0 < int(n) < 10000:
-                pages.add(int(n))
-    return next(iter(pages)) if len(pages) == 1 else None
+    matches = [n for n, page in enumerate(pages, 1) if f" {target} " in f" {page} "]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _anchor_page(
+    db: Client,
+    request: GenerationRequest,
+    context: ResolvedContext,
+    source: dict,
+    phrase: str,
+    cache: dict[int, list[str]],
+) -> int | None:
+    """Resolve anchors only against physical pages in a selected, accessible PDF."""
+    import logging
+
+    from app.services.artifact_service import (
+        download_artifact_bytes,
+        filter_accessible_artifact_ids,
+    )
+    from app.services.course_files import list_artifacts_by_ids
+
+    aid = source["artifact_id"]
+    if not phrase or not (request.artifact_ids is not None or request.scope_set_id is not None):
+        return None
+    if aid not in (context.artifact_ids or []) or not source["file_name"].lower().endswith(".pdf"):
+        return None
+    if aid not in cache:
+        if len(cache) >= 3:
+            return None
+        cache[aid] = []
+        try:
+            if aid not in filter_accessible_artifact_ids(
+                db, request.user_id, [aid], course_id=request.course_id
+            ):
+                return None
+            files = list_artifacts_by_ids(db, request.user_id, request.course_id, [aid])
+            if (
+                len(files) != 1
+                or files[0]["status"] != "approved"
+                or files[0]["file_type"] != "pdf"
+                or files[0]["id"] != aid
+            ):
+                return None
+            from io import BytesIO
+
+            from pypdf import PdfReader
+
+            data = download_artifact_bytes(db, files[0]["storage_path"])
+            if len(data) > 50 * 1024 * 1024:
+                return None
+            reader = PdfReader(BytesIO(data))
+            if len(reader.pages) <= 300:
+                cache[aid] = [_words(page.extract_text() or "") for page in reader.pages]
+        except Exception as exc:
+            # A bad source can still be opened as a file, without a speculative page jump.
+            logging.getLogger(__name__).info("No exact page available (%s)", type(exc).__name__)
+    return _unique_page(cache[aid], phrase)
 
 
 def _collection(
@@ -198,6 +252,7 @@ def draft_quiz(
 ) -> GenerationResult:
     sources = context.sources
     questions = _collection(db, request, context, quiz=True)
+    pages: dict[int, list[str]] = {}
     for item in questions:
         sf = item.pop("source_file", "").strip().casefold()
         phrase = item.pop("anchor", "")
@@ -208,7 +263,7 @@ def draft_quiz(
             src = matching[0]
             item["source_artifact_id"] = src["artifact_id"]
             item["source_url"] = src.get("storage_url") or ""
-            if page := _anchor_page(context, src["artifact_id"], phrase):
+            if page := _anchor_page(db, request, context, src, phrase, pages):
                 item["source_page"] = page
     content = json.dumps({"questions": questions, "sources": sources}, ensure_ascii=False)
     return GenerationResult(

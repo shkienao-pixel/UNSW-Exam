@@ -15,9 +15,9 @@ from app.core.config import get_settings
 from app.core.exceptions import AppError, InsufficientCreditsError
 from app.harness.types import GenerationRequest
 from app.services import credit_service, image_storage
-from app.services.bilingual import TUTOR_ANSWER_RULE, split_pair
+from app.services.bilingual import TUTOR_ANSWER_RULE
 from app.services.llm_key_service import get_api_key
-from app.services.study_models import StudyModel, uses_deepseek
+from app.services.study_models import StudyModel, tutor_answer, uses_deepseek
 
 logger = logging.getLogger(__name__)
 
@@ -109,7 +109,7 @@ def answer(
                 temperature=0.2,
                 max_tokens=8192,
             )
-            split_pair(text)
+            text = tutor_answer(access, text)
         else:
             with genai.Client(api_key=key, http_options={"timeout": 90000}) as client:
                 result = client.models.generate_content(

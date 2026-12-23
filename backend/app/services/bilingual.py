@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 TUTOR_ANSWER_RULE = """Regardless of the question language, use Markdown with both headings
-on their own lines in this order. Give a complete answer under each heading.
+on their own lines in this order. Start at the first heading, with no preamble or extra headings.
+Write each heading exactly once. Give a complete answer under each heading.
 【English】
 Start with an exam-ready conclusion in English, then explain the reasoning.
 【中文】
@@ -38,6 +39,18 @@ def split_pair(value: str) -> tuple[str, str]:
 
     if not isinstance(value, str):
         raise ValueError("Missing bilingual answer")
+    # Markdown decoration is common with streamed models. Normalise headings only,
+    # never silently treat a missing language or a repeated section as a complete answer.
+    for title, aliases in (
+        ("English", r"English(?: answer)?|英文(?:答案)?"),
+        ("中文", r"中文(?:解答|答案|解析)?|简体中文|(?:Simplified )?Chinese(?: answer)?"),
+    ):
+        value = re.sub(
+            rf"^[ \t]*(?:#{{1,6}}[ \t]*)?(?:\*\*)?(?:【(?:{aliases})】|\[(?:{aliases})\]|(?:{aliases})(?=[ \t]*(?:[：:]|\*\*|$)))[：:]?(?:\*\*)?[：:]?[ \t]*",
+            f"【{title}】",
+            value,
+            flags=re.M | re.I,
+        )
     parts = re.fullmatch(r"\s*【English】(.+?)【中文】(.+?)\s*", value, re.S)
     if not parts or value.count("【English】") != 1 or value.count("【中文】") != 1:
         raise ValueError("Expected one English and one Chinese answer")

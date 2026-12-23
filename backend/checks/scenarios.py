@@ -264,18 +264,30 @@ def exercise_jobs(origin: str):
         ]
         from app.services.study_models import StudyModel
 
-        examiner = json.dumps({"checks": [{"id": i + 1, "key": "OK"} for i in range(15)]})
+        def examiner(**kwargs):
+            data = json.loads(kwargs["messages"][1]["content"])
+            if "problems" not in data:
+                return '{"repairs":[]}'
+            return json.dumps(
+                {
+                    "checks": [
+                        {"id": p["id"], "key": "OK", "result": "Gradient."}
+                        for p in data["problems"]
+                    ]
+                }
+            )
+
         with (
             patch(
                 "app.services.generate_service.study_model",
                 return_value=StudyModel("openai", "offline"),
             ),
-            patch.object(StudyModel, "complete", return_value=examiner) as checked,
+            patch.object(StudyModel, "complete", side_effect=examiner) as checked,
             patch("app.services.generate_service._chat", return_value=json.dumps(reply)) as mock,
         ):
             asyncio.run(generation_worker._run_job(db, job, "release-check"))
             assert mock.called and "Sobel" in mock.call_args.args[1]
-            checked.assert_called_once()
+            assert checked.call_count == 4
         status = expect(user.get(BASE + "/jobs/" + cards))
         assert status["status"] == "done" and status["output_id"] and "claim_id" not in status, (
             status

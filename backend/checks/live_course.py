@@ -222,7 +222,16 @@ def practice(user, base, item, show, count):
             [q[k] for k in ("question", "options", "answer", "explanation")]
             + [q.get("source_page")],
         )
-    print("PRACTICE", item["code"], len(quiz["questions"]), "verified source", flush=True)
+    pages = [q["source_page"] for q in quiz["questions"] if q.get("source_page")]
+    print(
+        "PRACTICE",
+        item["code"],
+        len(quiz["questions"]),
+        "verified source",
+        "pages",
+        pages,
+        flush=True,
+    )
 
 
 def recall(user, base, item, show):
@@ -392,6 +401,16 @@ def rehearsal(args: argparse.Namespace):
     ):
         raise ValueError("Supply one selected lecture for each supported course")
     cases, key = take_approved(choices, "exam" in args.steps)
+    import logging
+
+    class Audit(logging.Handler):
+        def emit(self, record):
+            if record.msg == "study review pass=%d checked=%d conflicts=%d":
+                print("REVIEW", record.getMessage(), flush=True)
+
+    log = logging.getLogger("app.services.study_quality")
+    log.setLevel(logging.INFO)
+    log.addHandler(Audit())
     from app.core import config
     from app.core.supabase_client import get_supabase
     from app.services.retrieval.indexing import process_artifact

@@ -12,10 +12,9 @@ from app.core.exceptions import InsufficientCreditsError, MissingStudyMaterial
 from app.harness.context_builders.default import DefaultContextBuilder
 from app.harness.types import GenerationRequest, ResolvedContext
 from app.services import credit_service
-from app.services.bilingual import split_pair
 from app.services.gemini_service import gemini_generate_answer_stream
 from app.services.llm_key_service import get_api_key
-from app.services.study_models import StudyModel, tutor_messages, uses_deepseek
+from app.services.study_models import StudyModel, tutor_answer, tutor_messages, uses_deepseek
 
 logger = logging.getLogger(__name__)
 
@@ -75,11 +74,12 @@ def stream_answer(db: Client, request: GenerationRequest) -> Iterator[str]:
             yield _event("token", text=token)
         if not parts:
             raise ValueError("Model returned no tokens")
+        answer = "".join(parts)
         if deepseek:
-            split_pair("".join(parts))
+            answer = tutor_answer(model, answer)
         yield _event(
             "done",
-            answer="".join(parts),
+            answer=answer,
             sources=context.sources,
             image_url=None,
             model_used=used,
