@@ -23,29 +23,47 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
     )
     perfect = r"(?:\bzero\b|(?<![\d.])0(?![.\d])|100\s*%|\bperfect(?:ly)?\b)"
     claim = answer + " " + reason
-    if (
-        re.search(r"\b(?:1|one)[ -]?(?:nn|nearest)|\bk\s*=\s*1\b", text)
-        and (
-            re.search(rf"{metric}[^.;!?\n]{{0,36}}{perfect}|{perfect}[\s-]{{1,4}}{metric}", claim)
-            or (
-                re.search(metric, q)
-                and re.search(perfect, answer or reason)
-                and not re.search(
-                    r"leave.one.out|\bloocv\b|cross.validation|exclud(?:ed|es?|ing) (?:itself|the query)",
-                    q,
-                )
-            )
-        )
+    one_nn = re.search(r"\b(?:1|one)[ -]?(?:nn|nearest)|\bk\s*=\s*1\b", text)
+    context = (
+        r"distinct|unique|duplicat|conflicting|no ties|breaks? ties|tie.break|"
+        r"different labels|identical (?:inputs|features|vectors)"
+    )
+    # "Is it always ...?" invites a counterexample, "Why is it always ...?"
+    # teaches a false premise even if the back of the same card is qualified.
+    premise = (
+        re.search(r"\bwhy\b|\bshow that\b|\bprove that\b", q)
+        and re.search(r"\balways\b|\bguaranteed\b", q)
+        and re.search(metric, q)
+        and re.search(perfect, q)
         and not re.search(
-            r"distinct|unique|duplicat|conflicting|no ties|breaks? ties|tie.break|unless|"
-            r"not (?:always|guaranteed|necessarily)|may (?:not|be)|need not|cannot guarantee|"
-            r"different labels|identical (?:inputs|features|vectors)",
-            text,
+            context + r"|not always|why (?:can|might) .{1,32} fail|critique|disprove", q
+        )
+    )
+    claimed = re.search(
+        rf"{metric}[^.;!?\n]{{0,36}}{perfect}|{perfect}[\s-]{{1,4}}{metric}", claim
+    ) or (
+        re.search(metric, q)
+        and re.search(perfect, answer or reason)
+        and not re.search(
+            r"leave.one.out|\bloocv\b|cross.validation|exclud(?:ed|es?|ing) (?:itself|the query)",
+            q,
+        )
+    )
+    if one_nn and (
+        premise
+        or (
+            claimed
+            and not re.search(
+                context
+                + r"|unless|not (?:always|guaranteed|necessarily)|may (?:not|be)|need not|cannot guarantee",
+                text,
+            )
         )
     ):
         points.append(
-            "For zero resubstitution error state that every training vector is distinct and "
-            "the query includes itself. With conflicting duplicate labels the claim can fail."
+            "Remove 'always' from the question and both answers. For zero resubstitution error "
+            "state in the question that every training vector is distinct and the query includes "
+            "itself. Explain the limit in both languages: conflicting duplicates can break the rule."
         )
     if (
         "centroid" in q
@@ -102,6 +120,28 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
     ):
         points.append(
             "State in the question that the DFT uses an image with both dimensions even for an exact half-grid frequency shift."
+        )
+    if (
+        re.search(r"\bnoise\b", text)
+        and re.search(r"\b(?:pixel|image|fourier|dft|spectr\w*)\b", text)
+        and re.search(
+            r"\bnoise\b[^.?!]{0,120}\b(?:mainly|mostly|primarily|concentrated|only|always|predominantly)\b[^.?!]{0,30}\bhigh[ -]?frequenc|"
+            r"\bhigh[ -]?frequenc\w*[^.?!]{0,48}\b(?:mainly|mostly|always|only)\b[^.?!]{0,20}\bnoise\b",
+            claim,
+        )
+        and not re.search(
+            r"not (?:necessarily |always )?(?:mainly|only|concentrated|true)|"
+            r"high[ -]?frequency noise|high[ -]?pass (?:filtered |shaped )?noise|"
+            r"(?:flat|constant|uniform|equal) (?:expected )?(?:power|spectrum)|depends on|noise model|"
+            r"signal[ -]to[ -]noise|relative to|compared (?:with|to)|not all noise",
+            text,
+        )
+    ):
+        points.append(
+            "Do not assume arbitrary noise has most of its energy at high frequencies. Specify "
+            "a smooth scene plus additive white noise: its expected power is flat, but the signal "
+            "is weaker at high frequencies, so noise is relatively more visible there. Qualify "
+            "the question and both answers."
         )
     if (
         "imaginary" in text

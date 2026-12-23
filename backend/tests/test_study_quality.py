@@ -417,3 +417,52 @@ def test_conditions_also_apply_to_explanations_and_open_card_backs(question, cla
 )
 def test_qualified_statements_on_cards_survive_review(question, claim):
     assert not assumptions(question, "", claim)
+
+
+@pytest.mark.parametrize(
+    "question,reason,flag",
+    [
+        (
+            "Why is the training-set error of a 1-nearest-neighbour classifier always zero, and how does LOOCV help?",
+            "It is zero when it can match itself and there are no conflicting duplicates.",
+            True,
+        ),
+        (
+            "Why is the training error of 1-NN zero for distinct samples with self-matches?",
+            "Each point matches itself.",
+            False,
+        ),
+        (
+            "Is 1-NN training error always zero? Explain why not for duplicates.",
+            "Conflicting labels invalidate this.",
+            False,
+        ),
+        (
+            "Why is 1-NN training error not always zero?",
+            "Identical inputs can have different labels.",
+            False,
+        ),
+        (
+            "For an image, why are high frequencies especially affected by pixel noise?",
+            "Noise appears as rapid fluctuations, so it contributes mainly at high frequencies.",
+            True,
+        ),
+        (
+            "Is all image noise concentrated at high frequencies?",
+            "No. White noise has flat expected power.",
+            False,
+        ),
+        (
+            "What does a low-pass filter remove?",
+            "It suppresses high-frequency noise and can blur image edges.",
+            False,
+        ),
+        (
+            "For a smooth image with white noise, where is the signal weakest?",
+            "Noise is mainly visible at high frequencies relative to the weak signal there.",
+            False,
+        ),
+    ],
+)
+def test_question_premises_and_noise_model(question, reason, flag):
+    assert bool(assumptions(question, "", reason)) is flag

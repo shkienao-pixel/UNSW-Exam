@@ -29,6 +29,8 @@ ITEM_RULES = f"""Write self-contained English questions for an international stu
   Give concrete inputs. State the exact formula convention, boundary and tie handling IN THE QUESTION.
   Label trends as such. Make sure the data uniquely implies the answer. Beware of duplicate data,
   hidden sampling assumptions and differences between continuous and discrete transforms.
+  Do not embed a false premise in the question, even if the answer supplies a caveat.
+  Ask under what conditions a statement holds. Explain key conditions in both languages.
   Check the reasoning too: a correct example does not justify an unconditional rule.
   A self-match in 1-NN requires allowing the query itself and no conflicting duplicates.
   Exact DFT half-grid shifts require even sizes. Phase is defined at nonzero coefficients only.
@@ -69,7 +71,9 @@ fallible. Correct mismatched keys, unsound calculations, mismatched translations
 text referring to missing figures, and duplicate or copied questions. Check every numeric value in
 the reasoning, even if the key is right. For a mock exam past questions are examples of style and
 difficulty only, never an answer key. For a lecture use the evidence, but do not repeat errors or
-oversimplifications. Accept equivalent wording and standard notation. Do not make cosmetic edits.
+oversimplifications. Test the premise of each question separately from its answer. For a claim
+about noisy measurements, distinguish absolute power from power relative to the signal. A missing
+step in a proof or a missing caveat in one language is a substantive error. Accept equivalent wording and standard notation. Do not make cosmetic edits.
 Only fix factual or translation errors and REPLACE EVERY item with nonempty required_fixes.
 If an MCQ has no unique answer, change the scenario and the distractors, then solve it. For other
 problems preserve the prompt if possible. If a short answer has a null explanation keep it null.
