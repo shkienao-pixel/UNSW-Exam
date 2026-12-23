@@ -265,13 +265,13 @@ export default function Attempt({
               </p>
             )}
             {wrong > 0 ? (
-              <Link href={courseUrl(courseId, 'notes-and-mistakes')} className="action-link">
+              <Link prefetch={false} href={courseUrl(courseId, 'notes-and-mistakes')} className="action-link">
                 <BookOpenCheck size={16} />
                 {zh ? '去错题本' : 'Review mistakes'}
                 <ArrowRight size={14} />
               </Link>
             ) : null}
-            <Link href={courseUrl(courseId, 'planner')} className="action-link">
+            <Link prefetch={false} href={courseUrl(courseId, 'planner')} className="action-link">
               {zh ? '复习计划' : 'Study plan'}
               <ArrowRight size={14} />
             </Link>

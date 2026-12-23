@@ -207,6 +207,7 @@ function SetView({ output, courseId }: { output: Output; courseId: string }) {
             ) : (
               !error && (
                 <Link
+                  prefetch={false}
                   className={missed.length ? 'btn tinted' : 'btn primary'}
                   href={courseUrl(courseId, missed.length ? 'notes-and-mistakes' : 'quiz')}
                 >

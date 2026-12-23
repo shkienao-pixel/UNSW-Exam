@@ -339,6 +339,12 @@ test('check flags and missed questions before grading, retain writing and isolat
 
 test('an interrupted mistake save stays actionable after reloading a practice attempt', async ({ page }) => {
   let fail = true
+  const reviewPrefetches: string[] = []
+  page.on('request', (request) => {
+    const { pathname, searchParams } = new URL(request.url())
+    if (pathname === '/courses/vision' && searchParams.get('view') === 'notes-and-mistakes')
+      reviewPrefetches.push(pathname)
+  })
   const calls = await fixtures(page, {
     override(route, call) {
       if (call.path.endsWith('/flashcard-mistakes') && call.method === 'POST' && fail)
@@ -363,5 +369,7 @@ test('an interrupted mistake save stays actionable after reloading a practice at
   const saves = calls.filter((c) => c.path.endsWith('/flashcard-mistakes') && c.method === 'POST')
   expect(saves).toHaveLength(2)
   expect(saves[1].body).toMatchObject({ output_id: 1, card_index: 0, card_type: 'practice_mcq' })
+  // A reload can abort speculative requests in WebKit. Only open review on explicit navigation.
+  expect(reviewPrefetches).toEqual([])
   expect(calls.some((c) => c.path.endsWith('/generate/quiz') || c.path.endsWith('/exam/submit'))).toBe(false)
 })
