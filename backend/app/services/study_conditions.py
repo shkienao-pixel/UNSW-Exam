@@ -6,6 +6,53 @@ import re
 import unicodedata
 
 
+def _frequency_units(q: str, explanation: str) -> list[str]:
+    """Check only explicit units and numbers; bins and continuous signals have other limits."""
+    problems = []
+    if (
+        re.search(r"\b(?:sin|cos)\s*\([^)]*(?:ω|omega)", q)
+        and "radial frequency" in explanation
+        and not re.search(
+            r"2[- ]?d|radial coordinate|radius|not (?:a )?radial", q + " " + explanation
+        )
+    ):
+        problems.append(
+            "For a 1D sinusoid denote ω as angular frequency (角频率), not a radial distance. "
+            "Correct the term in both answers and retain the actual value."
+        )
+    cpp = r"cycles?\s*(?:/|per)\s*(?:pixel|px)\b"
+    if not re.search(cpp, q) or not re.search(r"gaussian|\bdog\b", q):
+        return problems
+    number = r"[+-]?(?:\d+(?:\.\d+)?|\.\d+)"
+    # In exp(-2*pi^2*sigma^2*r^2), sigma is a *spatial* width. Do not
+    # reject the distinct frequency-width convention exp(-r^2/(2*sigma_f^2)).
+    if re.search(r"exp\s*\(\s*-\s*2\s*[*·]?\s*(?:π|pi)", q) and re.search(
+        rf"(?:σ|sigma)_?\d*\s*=\s*{number}\s*{cpp}", q
+    ):
+        problems.append(
+            "The Gaussian exponent must be dimensionless. In exp(-2π²σ²r²) use spatial σ in "
+            "pixels and r in cycles per pixel, and check both translations."
+        )
+    if re.search(
+        r"alias|nyquist|before sampling|un(?:der)?sampled|pre[- ]?sampl|continuous[- ](?:domain|space|signal|image|frequency)",
+        q,
+    ):
+        return problems
+    # Restrict numerical sampled-image gain examples to the principal band.
+    # A radial value in 2D can exceed 1/2 for an oblique wave.
+    pairs = re.findall(rf"\(\s*u\s*,\s*v\s*\)\s*=\s*\(\s*({number})\s*,\s*({number})\s*\)", q)
+    components = [float(x) for pair in pairs for x in pair]
+    components.extend(float(x) for x in re.findall(rf"\b[uv]\s*=\s*({number})(?![\d./e])", q))
+    radii = re.findall(rf"\br\s*=\s*({number})\s*{cpp}", q)
+    if any(abs(x) > 0.5 for x in components) or any(abs(float(r)) > 2**-0.5 for r in radii):
+        problems.append(
+            "Give a sampled-image gain example with |u| and |v| at most 0.5 cycles/pixel or "
+            "a radial frequency below 0.5 cycles/pixel. Choose spatial σ in pixels to match. "
+            "Recalculate all values and explanations, checking rounding with unrounded inputs."
+        )
+    return problems
+
+
 def assumptions(prompt: str, selected: str, english: str) -> list[str]:
     """Look at the selected option, not statements intentionally used as distractors."""
     q, answer, reason = [
@@ -13,7 +60,7 @@ def assumptions(prompt: str, selected: str, english: str) -> list[str]:
         for value in (prompt, selected, english)
     ]
     text = q + " " + answer + " " + reason
-    points = []
+    points = _frequency_units(q, answer + " " + reason)
     # LOOCV in the *question* does not justify an unconditional claim about
     # resubstitution in the explanation. Inspect reference backs as well as MCQs.
     metric = (

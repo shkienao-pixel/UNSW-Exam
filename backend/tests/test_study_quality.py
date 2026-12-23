@@ -476,3 +476,44 @@ def test_qualified_statements_on_cards_survive_review(question, claim):
 )
 def test_question_premises_and_noise_model(question, reason, flag):
     assert bool(assumptions(question, "", reason)) is flag
+
+
+@pytest.mark.parametrize(
+    "prompt,explanation,flag",
+    [
+        (
+            "A 2D Gaussian low-pass filter H(u,v)=exp(-2π²σ²(u²+v²)), where u and v are in cycles per pixel. What gain at (u,v) = (3,4)?",
+            "0.0072",
+            True,
+        ),
+        (
+            "For a difference-of-Gaussians response exp(-2π²σ²r²) with σ1 = 0.05 cycles/pixel, give gain at r = 0.2 cycles/pixel.",
+            "",
+            True,
+        ),
+        ("Gaussian H(u,v) with u=-0.6 cycles/px and v=0", "", True),
+        ("Gaussian H(u,v) with u = 1/4 cycles/pixel and v = 0.5 cycles/pixel", "", False),
+        (
+            "For a Gaussian width σ = 4 pixels, compute gain at (u,v)=(0.25,-0.5) cycles/pixel.",
+            "",
+            False,
+        ),
+        ("For a Gaussian use bins (u,v)=(3,4) measured in cycles per image.", "", False),
+        (
+            "For a Gaussian of frequency width sigma = 0.05 cycles/pixel, H=exp(-r²/(2σ²)), r=0.1 cycles/pixel.",
+            "",
+            False,
+        ),
+        (
+            "Find the Gaussian response before sampling at (u,v)=(3,4) cycles per pixel and discuss aliasing.",
+            "",
+            False,
+        ),
+        ("An oblique Gaussian image component has r=0.6 cycles/pixel.", "", False),
+        ("A signal a sin(ωx + φ) changes amplitude.", "The radial frequency remains 4.", True),
+        ("A signal a sin(ωx + φ) changes amplitude.", "The angular frequency remains 4.", False),
+        ("A 2D image has rotational symmetry.", "The radial frequency remains 4.", False),
+    ],
+)
+def test_units_and_sampling_ranges_are_bound_to_the_stated_convention(prompt, explanation, flag):
+    assert bool(assumptions(prompt, "", explanation)) is flag
