@@ -46,13 +46,14 @@ def stream_answer(db: Client, request: GenerationRequest) -> Iterator[str]:
         used = get_settings().gemini_text_model
         if deepseek:
             model = StudyModel("deepseek", key)
-            used = model.name(fast=True)
+            used = model.name(fast=True, editor=True)
             tokens = model.stream(
                 messages=tutor_messages(
                     request.question, context.text, request.history, request.course_name
                 ),
                 fast=True,
-                temperature=0.25,
+                editor=True,
+                temperature=0.2,
                 max_tokens=8192,
             )
         else:

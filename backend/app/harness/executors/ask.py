@@ -46,13 +46,14 @@ class AskExecutor:
                     request.question, context.text, request.history, request.course_name
                 ),
                 fast=True,
-                temperature=0.25,
+                editor=True,
+                temperature=0.2,
                 max_tokens=8192,
             )
             answer = tutor_answer(model, answer)
             return GenerationResult(
                 content=answer,
-                model_used=model.name(fast=True),
+                model_used=model.name(fast=True, editor=True),
                 sources=context.sources if context.text.strip() else [],
                 extra={"image_url": None},
             )
